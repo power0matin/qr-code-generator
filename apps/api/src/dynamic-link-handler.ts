@@ -41,7 +41,7 @@ function sendJson(
   response.setHeader('content-type', 'application/json; charset=utf-8');
   response.setHeader('cache-control', 'no-store');
   response.setHeader('pragma', 'no-cache');
-  response.setHeader('vary', 'Authorization');
+  response.setHeader('vary', 'Origin, Authorization');
   response.setHeader('x-content-type-options', 'nosniff');
   response.setHeader('referrer-policy', 'no-referrer');
   response.setHeader('x-request-id', requestId);

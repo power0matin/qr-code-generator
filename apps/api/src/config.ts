@@ -111,7 +111,7 @@ export function parseCorsAllowedOrigins(value: string | undefined): string[] {
   const origins = values.map((item) => {
     const parsed = parsePublicRedirectOrigin(item);
     if (!parsed) throw new Error('API_CORS_ORIGINS contains an invalid origin');
-    const host = new URL(parsed).hostname.replace(/^\\[|\\]$/g, '').toLowerCase();
+    const host = new URL(parsed).hostname.replace(/^\[|\]$/g, '').toLowerCase();
     const local = host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '::1';
     if (!local && !parsed.startsWith('https://')) {
       throw new Error('API_CORS_ORIGINS requires HTTPS outside localhost');

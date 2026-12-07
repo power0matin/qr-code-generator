@@ -74,6 +74,10 @@ export function createHealthServer(options: HealthServerOptions): Server {
         ? requestOrigin
         : null;
       let statusCode = 200;
+      if (allowedOrigin) {
+        response.setHeader('access-control-allow-origin', allowedOrigin);
+        response.setHeader('vary', 'Origin, Authorization');
+      }
 
       if (method === 'OPTIONS' && request.headers['access-control-request-method'] !== undefined) {
         if (allowedOrigin && route === 'api') {
@@ -136,11 +140,6 @@ export function createHealthServer(options: HealthServerOptions): Server {
           status: 'not_found',
           requestId,
         }, requestId);
-      }
-
-      if (allowedOrigin) {
-        response.setHeader('access-control-allow-origin', allowedOrigin);
-        response.setHeader('vary', 'Origin, Authorization');
       }
 
       log('info', 'http_request', {
