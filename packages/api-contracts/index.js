@@ -294,6 +294,25 @@ const errorResponse = (description) => ({
   },
 });
 
+const methodNotAllowedResponse = {
+  ...errorResponse('Method not allowed.'),
+  headers: {
+    Allow: { description: 'Allowed methods for this resource.', schema: { type: 'string' } },
+  },
+};
+
+const rateLimitExceededResponse = {
+  ...errorResponse('Per-key rate limit exceeded.'),
+  headers: {
+    'RateLimit-Limit': { schema: { type: 'integer' } },
+    'RateLimit-Remaining': { schema: { type: 'integer' } },
+    'RateLimit-Reset': { description: 'Seconds until the rate limit resets.', schema: { type: 'integer', minimum: 0 } },
+    'Retry-After': { description: 'Seconds to wait before retrying.', schema: { type: 'integer', minimum: 1 } },
+  },
+};
+
+const serviceUnavailableResponse = errorResponse('The service or a required dependency is unavailable.');
+
 const bearer = [{ BearerAuth: [] }];
 const parameter = (name, description, schema, required = true, location = 'path') => ({
   name, in: location, required, description, schema,
@@ -316,12 +335,15 @@ export const openApiDocument = {
   paths: {
     '/health/live': {
       get: { tags: ['Health'], summary: 'Check process liveness', responses: { '200': { description: 'The API process is alive.' } } },
+      head: { tags: ['Health'], summary: 'Check process liveness headers', responses: { '200': { description: 'The API process is alive.' } } },
     },
     '/health/ready': {
       get: { tags: ['Health'], summary: 'Check database readiness', responses: { '200': { description: 'Database is ready.' }, '503': { description: 'Database is unavailable.' } } },
+      head: { tags: ['Health'], summary: 'Check database readiness headers', responses: { '200': { description: 'Database is ready.' }, '503': { description: 'Database is unavailable.' } } },
     },
     '/v1/openapi.json': {
       get: { tags: ['Health'], summary: 'Get this OpenAPI contract', responses: { '200': { description: 'OpenAPI 3.1 document.' } } },
+      head: { tags: ['Health'], summary: 'Get OpenAPI contract response headers', responses: { '200': { description: 'OpenAPI 3.1 response headers without a body.' } } },
     },
     '/v1/links': {
       get: {
@@ -335,8 +357,9 @@ export const openApiDocument = {
           '401': errorResponse('Missing or invalid bearer key.'),
           '403': errorResponse('The key lacks links:read.'),
           '400': errorResponse('Invalid limit, cursor or query parameter.'),
-          '429': errorResponse('Per-key rate limit exceeded.'),
+          '429': rateLimitExceededResponse,
           '503': errorResponse('Dynamic links are not configured on this API instance.'),
+          '405': methodNotAllowedResponse,
         },
       },
       post: {
@@ -354,8 +377,9 @@ export const openApiDocument = {
           '409': errorResponse('Idempotency conflict.'),
           '413': errorResponse('Request body is too large.'),
           '415': errorResponse('Content-Type must be application/json.'),
-          '429': errorResponse('Per-key rate limit exceeded.'),
+          '429': rateLimitExceededResponse,
           '503': errorResponse('Dynamic links are not configured on this API instance.'),
+          '405': methodNotAllowedResponse,
         },
       },
     },
@@ -369,6 +393,8 @@ export const openApiDocument = {
           '403': errorResponse('The key lacks links:read.'),
           '404': errorResponse('Link not found in this tenant.'),
           '503': errorResponse('Dynamic links are not configured on this API instance.'),
+          '405': methodNotAllowedResponse,
+          '429': rateLimitExceededResponse,
         },
       },
       patch: {
@@ -383,6 +409,8 @@ export const openApiDocument = {
           '413': errorResponse('Request body is too large.'),
           '415': errorResponse('Content-Type must be application/json.'),
           '503': errorResponse('Dynamic links are not configured on this API instance.'),
+          '405': methodNotAllowedResponse,
+          '429': rateLimitExceededResponse,
         },
       },
       delete: {
@@ -393,6 +421,8 @@ export const openApiDocument = {
           '403': errorResponse('The key lacks links:delete.'),
           '404': errorResponse('Link not found in this tenant.'),
           '503': errorResponse('Dynamic links are not configured on this API instance.'),
+          '405': methodNotAllowedResponse,
+          '429': rateLimitExceededResponse,
         },
       },
     },
@@ -409,7 +439,9 @@ export const openApiDocument = {
           '401': errorResponse('Missing or invalid bearer key.'),
           '403': errorResponse('The key lacks analytics:read.'),
           '404': errorResponse('Link not found in this tenant.'),
-          '429': errorResponse('Per-key rate limit exceeded.'),
+          '429': rateLimitExceededResponse,
+          '405': methodNotAllowedResponse,
+          '503': serviceUnavailableResponse,
         },
       },
     },
@@ -420,6 +452,7 @@ export const openApiDocument = {
         responses: {
           '302': { description: 'Temporary redirect.', headers: { Location: { schema: { type: 'string', format: 'uri' } }, 'Cache-Control': { schema: { type: 'string', const: 'no-store' } } } },
           '404': errorResponse('Unknown, disabled or expired link.'),
+          '405': methodNotAllowedResponse,
         },
       },
       head: {
@@ -428,6 +461,7 @@ export const openApiDocument = {
         responses: {
           '302': { description: 'Redirect headers only; no aggregate is incremented.' },
           '404': errorResponse('Unknown, disabled or expired link.'),
+          '405': methodNotAllowedResponse,
         },
       },
     },
@@ -438,7 +472,9 @@ export const openApiDocument = {
           ...response('Metadata only; raw secrets and digests are never returned.', 'ApiKeyListResponse'),
           '401': errorResponse('Missing or invalid bearer key.'),
           '403': errorResponse('The key lacks keys:manage.'),
-          '429': errorResponse('Per-key rate limit exceeded.'),
+          '429': rateLimitExceededResponse,
+          '405': methodNotAllowedResponse,
+          '503': serviceUnavailableResponse,
         },
       },
       post: {
@@ -458,6 +494,9 @@ export const openApiDocument = {
           '415': errorResponse('Content-Type must be application/json.'),
           '401': errorResponse('Missing or invalid bearer key.'),
           '403': errorResponse('The key lacks keys:manage.'),
+          '405': methodNotAllowedResponse,
+          '429': rateLimitExceededResponse,
+          '503': serviceUnavailableResponse,
         },
       },
     },
@@ -471,7 +510,9 @@ export const openApiDocument = {
           '403': errorResponse('The key lacks keys:manage.'),
           '404': errorResponse('Key not found in this tenant.'),
           '409': errorResponse('The last active managing key cannot be revoked.'),
-          '429': errorResponse('Per-key rate limit exceeded.'),
+          '429': rateLimitExceededResponse,
+          '405': methodNotAllowedResponse,
+          '503': serviceUnavailableResponse,
         },
       },
     },
@@ -496,7 +537,9 @@ export const openApiDocument = {
           '409': errorResponse('The last active managing key cannot be downgraded or revoked.'),
           '413': errorResponse('Request body is too large.'),
           '415': errorResponse('Content-Type must be application/json.'),
-          '429': errorResponse('Per-key rate limit exceeded.'),
+          '429': rateLimitExceededResponse,
+          '405': methodNotAllowedResponse,
+          '503': serviceUnavailableResponse,
         },
       },
     },
