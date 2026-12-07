@@ -100,7 +100,7 @@ export function hasApiKeyScope(granted: readonly ApiKeyScope[], required: ApiKey
 export function parseApiKeyExpiry(value: unknown, now = new Date()): Date | null | undefined {
   if (value === undefined) return new Date(now.getTime() + 90 * 24 * 60 * 60 * 1_000);
   if (value === null) return null;
-  if (!isValidIsoDateTime(value)) return undefined;
+  if (typeof value !== 'string' || !isValidIsoDateTime(value)) return undefined;
 
   const expiresAt = new Date(value);
   if (Number.isNaN(expiresAt.getTime())) return undefined;
