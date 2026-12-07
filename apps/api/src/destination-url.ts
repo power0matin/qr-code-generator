@@ -101,7 +101,7 @@ export function normalizeDestinationUrl(value: unknown, redirectOrigin: string |
   // DNS treats a trailing dot as the absolute form of the same hostname.
   // Strip it before checking local suffixes so names like localhost. cannot bypass
   // the local/private-host rejection. URL parsing already canonicalizes IPv4 forms.
-  const hostname = parsed.hostname.toLowerCase().replace(/\\.+$/, '');
+  const hostname = parsed.hostname.toLowerCase().replace(/\.+$/, '');
   if (
     hostname.length === 0 ||
     hostname === 'localhost' ||
