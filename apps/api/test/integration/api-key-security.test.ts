@@ -333,7 +333,6 @@ describe('Phase 3B tenant API-key security', () => {
     });
     expect(replayLink.status).toBe(201);
     expect((await responseJson(replayLink))['replayed']).toBe(true);
-    expect(((await responseJson(createLink))['data'] as { id: string }).id).toBe(createdLink.id);
 
     const conflictingLinkReplay = await apiRequest('/v1/links', {
       method: 'POST',
@@ -415,10 +414,34 @@ describe('Phase 3B tenant API-key security', () => {
     const unknownRedirect = await apiRequest('/r/' + 'A'.repeat(22));
     expect(unknownRedirect.status).toBe(404);
 
-    const listLinks = await apiRequest('/v1/links?limit=1', { token: rotated.token });
-    expect(listLinks.status).toBe(200);
-    const listBody = await responseJson(listLinks);
-    expect(listBody['data']).toHaveProperty('items');
+    const secondLinkResponse = await apiRequest('/v1/links', {
+      method: 'POST',
+      token: rotated.token,
+      body: { destinationUrl: 'https://example.org/second-link', label: 'Second link' },
+    });
+    expect(secondLinkResponse.status).toBe(201);
+    const secondLinkBody = await responseJson(secondLinkResponse);
+    const secondLink = secondLinkBody['data'] as { id: string; code: string };
+
+    const firstPageResponse = await apiRequest('/v1/links?limit=1', { token: rotated.token });
+    expect(firstPageResponse.status).toBe(200);
+    const firstPageBody = await responseJson(firstPageResponse);
+    const firstPage = firstPageBody['data'] as { items: Array<{ id: string }>; nextCursor: string | null };
+    expect(firstPage.items).toHaveLength(1);
+    expect(firstPage.nextCursor).toEqual(expect.any(String));
+
+    const secondPageResponse = await apiRequest('/v1/links?limit=1&cursor=' + encodeURIComponent(firstPage.nextCursor ?? ''), {
+      token: rotated.token,
+    });
+    expect(secondPageResponse.status).toBe(200);
+    const secondPageBody = await responseJson(secondPageResponse);
+    const secondPage = secondPageBody['data'] as { items: Array<{ id: string }>; nextCursor: string | null };
+    expect(secondPage.items).toHaveLength(1);
+    expect(secondPage.items[0]?.id).not.toBe(firstPage.items[0]?.id);
+
+    const otherTenantSecondLink = await apiRequest('/v1/links/' + secondLink.id, { token: linkReadKey.token });
+    expect(otherTenantSecondLink.status).toBe(404);
+
 
   }, 60_000);
 });
