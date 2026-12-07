@@ -135,6 +135,12 @@ docker compose --env-file .env.api -f compose.api.yaml run --rm api node dist/pr
 
 The retention command deletes in bounded batches. It does not run as an always-on worker. Removing a dynamic link cascades its aggregate rows; disabling a link preserves its historical totals.
 
+## Browser access and CORS
+
+For a separate web/API origin, set `NEXT_PUBLIC_API_ORIGINS` to the exact API origin at web build time and set `API_CORS_ORIGINS` to the exact web origin in the API environment. The first value populates the web Content Security Policy `connect-src` and dashboard origin validation; the second controls API CORS responses and OPTIONS preflights. Both must match. Production origins require HTTPS and wildcard CORS is not supported.
+
+For a same-origin reverse proxy, leave both values empty.
+
 ## OpenAPI and HTTP examples
 
 The live contract is served without authentication at `GET /v1/openapi.json`. It is an OpenAPI 3.1 document built from the same package that exports the runtime request validators:

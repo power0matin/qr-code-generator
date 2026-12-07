@@ -533,6 +533,16 @@ describe('Phase 3B tenant API-key security', () => {
     ) as Array<{ count: string }>;
     expect(oldAnalytics[0]?.count).toBe('0');
 
+    await database.unsafe(
+      "UPDATE moduqr.tenants SET status = 'disabled' WHERE id = $1::uuid",
+      [bootstrapTenantId],
+    );
+    const inactiveTenantRedirect = await apiRequest('/r/' + secondLink.code);
+    expect(inactiveTenantRedirect.status).toBe(404);
+    await database.unsafe(
+      "UPDATE moduqr.tenants SET status = 'active' WHERE id = $1::uuid",
+      [bootstrapTenantId],
+    );
 
   }, 60_000);
 });

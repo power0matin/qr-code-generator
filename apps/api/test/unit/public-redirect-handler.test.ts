@@ -63,6 +63,11 @@ describe('public dynamic redirects', () => {
 
       await new Promise<void>((resolve) => setImmediate(resolve));
       expect(statements.filter((statement) => statement.includes('INSERT INTO moduqr.link_clicks_daily'))).toHaveLength(1);
+
+      const unsupportedMethod = await fetch(origin + '/r/' + code, { method: 'POST' });
+      expect(unsupportedMethod.status).toBe(405);
+      expect(unsupportedMethod.headers.get('allow')).toBe('GET, HEAD');
+      expect((await unsupportedMethod.json()).error).toMatchObject({ code: 'method_not_allowed' });
     } finally {
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));

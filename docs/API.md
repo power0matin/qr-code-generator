@@ -14,6 +14,15 @@ The document is public and does not require a bearer key. It is generated from t
 
 The contract is an implementation preview until the Phase 3B–3E branches pass their full acceptance gates and are merged. Do not treat its current `0.1.0` package version as a stable external compatibility promise.
 
+## Browser origin allowlists
+
+For a separate web and API origin, configure both sides explicitly:
+
+- At web build time: `NEXT_PUBLIC_API_ORIGINS=https://api.example.com`. This restricts both the dashboard's API-origin input and the web CSP `connect-src`.
+- In the API environment: `API_CORS_ORIGINS=https://studio.example.com`. This controls the API's CORS allowlist and preflight responses.
+
+Origins must be exact. Production origins must use HTTPS. Wildcard origins, credentials in origin URLs and paths/query strings are rejected. For same-origin reverse-proxy deployments, leave both allowlists empty.
+
 ## Authentication and scopes
 
 Send API keys only in the `Authorization` header:

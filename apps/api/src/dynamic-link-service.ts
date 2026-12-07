@@ -236,8 +236,10 @@ export async function findActiveDynamicLinkDestination(
 ): Promise<ActiveDynamicLinkDestination | null> {
   const rows = await database.unsafe(
     "SELECT id::text AS \"linkId\", tenant_id::text AS \"tenantId\", destination_url AS \"destinationUrl\" " +
-    "FROM moduqr.dynamic_links WHERE code = $1 AND status = 'active' " +
-    'AND (expires_at IS NULL OR expires_at > now()) LIMIT 1',
+    "FROM moduqr.dynamic_links " +
+    "INNER JOIN moduqr.tenants ON tenants.id = dynamic_links.tenant_id AND tenants.status = 'active' " +
+    "WHERE dynamic_links.code = $1 AND dynamic_links.status = 'active' " +
+    'AND (dynamic_links.expires_at IS NULL OR dynamic_links.expires_at > now()) LIMIT 1',
     [code],
   ) as ActiveDynamicLinkDestination[];
   return rows[0] ?? null;

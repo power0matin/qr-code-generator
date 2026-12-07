@@ -47,7 +47,7 @@ The API is bound to 127.0.0.1 by default; PostgreSQL is not published on a host 
 
 The Phase 3C work branch adds scoped tenant link CRUD, stable public 302 redirects and a noindex management dashboard. The Phase 3D work branch adds daily aggregate redirect-request analytics with 90-day retention. Neither is released to the public `main` branch yet. Keep the service private/loopback-bound until the 3C/3D acceptance gates, public TLS, managed secrets, backups/restore, monitoring, abuse controls and operational review are complete.
 
-For browser access from a separate web origin, set `API_CORS_ORIGINS` to the exact HTTPS origin. Do not use wildcard CORS. Dynamic links require `PUBLIC_REDIRECT_ORIGIN` to be set to the externally reachable redirect origin.
+For a cross-origin browser dashboard, set `NEXT_PUBLIC_API_ORIGINS` to the exact API origin at the **web build time** and set `API_CORS_ORIGINS` to the exact studio/web origin in the API environment. Both sides use explicit origin allowlists; wildcard CORS is not supported. The web CSP `connect-src` is built from `NEXT_PUBLIC_API_ORIGINS`, so adding only the API CORS value is insufficient. Same-origin reverse-proxy deployments can leave both lists empty. Dynamic links require `PUBLIC_REDIRECT_ORIGIN` to be set to the externally reachable redirect origin.
 
 Run migrations once before adding/replacing API replicas:
 
