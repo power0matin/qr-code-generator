@@ -232,6 +232,7 @@ export function DynamicLinksDashboard() {
       if (!result.data) throw new Error('The API did not return the created link.');
       setLinks((current) => [result.data!, ...current.filter((link) => link.id !== result.data!.id)]);
       setSelectedId(result.data.id);
+      setAnalytics(null);
       setDestinationUrl('');
       setLabel('');
       setExpiresLocal('');
@@ -312,7 +313,7 @@ export function DynamicLinksDashboard() {
       <div className="panel-header">
         <div>
           <h3>Connect to your ModuQR API</h3>
-          <p>Use your self-hosted API origin and a key with links:read, links:write and links:delete scopes.</p>
+          <p>Use your self-hosted API origin and a key with links:read, links:write, links:delete and analytics:read scopes for the full dashboard.</p>
         </div>
       </div>
       <div className="dynamic-fields">

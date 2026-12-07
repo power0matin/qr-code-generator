@@ -17,7 +17,7 @@ export async function pruneDailyLinkAnalytics(
   const cutoff = new Date(Date.UTC(
     now.getUTCFullYear(),
     now.getUTCMonth(),
-    now.getUTCDate() - retentionDays,
+    now.getUTCDate() - (retentionDays - 1),
   )).toISOString().slice(0, 10);
 
   let deleted = 0;
