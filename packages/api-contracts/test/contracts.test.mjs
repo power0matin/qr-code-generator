@@ -20,7 +20,10 @@ test('create link contract rejects unknown fields and malformed shapes', () => {
   });
   assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com', tenantId: 'spoof' }), null);
   assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'javascript:alert(1)' }), null);
-  assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com\n' }), null);
+  assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com
+' }), null);
+  assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com', expiresAt: 'tomorrow' }), null);
+  assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com', expiresAt: '2026-99-99T12:00:00Z' }), null);
   assert.equal(parseCreateDynamicLinkRequest([]), null);
 });
 
@@ -32,6 +35,7 @@ test('update link contract accepts only explicit non-empty fields', () => {
   assert.equal(parseUpdateDynamicLinkRequest({}), null);
   assert.equal(parseUpdateDynamicLinkRequest({ status: 'deleted' }), null);
   assert.equal(parseUpdateDynamicLinkRequest({ tenantId: 'spoof', status: 'disabled' }), null);
+  assert.equal(parseUpdateDynamicLinkRequest({ expiresAt: 'not-a-date' }), null);
 });
 
 test('analytics range is shared by runtime validation and OpenAPI', () => {
@@ -49,4 +53,12 @@ test('OpenAPI contract documents the runtime link and analytics routes', () => {
   assert.ok(openApiDocument.paths['/v1/links/{id}/analytics']);
   assert.ok(openApiDocument.paths['/r/{code}']);
   assert.ok(openApiDocument.components.securitySchemes.BearerAuth);
+  assert.equal(
+    openApiDocument.paths['/v1/links'].get.responses['200'].content['application/json'].schema.$ref,
+    '#/components/schemas/DynamicLinkPageResponse',
+  );
+  assert.equal(
+    openApiDocument.paths['/v1/links'].post.responses['201'].content['application/json'].schema.$ref,
+    '#/components/schemas/DynamicLinkResponse',
+  );
 });
