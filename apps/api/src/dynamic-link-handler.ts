@@ -202,7 +202,7 @@ export async function handleDynamicLinkManagementRequest(
       return;
     }
     const daysValues = url.searchParams.getAll('days');
-    if (daysValues.length > 1 || (daysValues.length === 1 && !/^\\d{1,2}$/.test(daysValues[0] ?? ''))) {
+    if (daysValues.length > 1 || (daysValues.length === 1 && !/^\d{1,2}$/.test(daysValues[0] ?? ''))) {
       routeError(response, 400, 'invalid_days', 'Days must be an integer from 1 to 90', requestId);
       return;
     }
