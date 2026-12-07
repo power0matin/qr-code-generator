@@ -152,7 +152,7 @@ export async function handleDynamicLinkManagementRequest(
     return;
   }
 
-  const match = /^\/v1\/links(?:\/([^/]+))?$/.exec(url.pathname);
+  const match = /^\/v1\/links(?:\/([^/]+)(?:\/(analytics))?)?$/.exec(url.pathname);
   if (!match || (match[1] && !uuidPattern.test(match[1]))) {
     routeError(response, 404, 'not_found', 'Route not found', requestId);
     return;

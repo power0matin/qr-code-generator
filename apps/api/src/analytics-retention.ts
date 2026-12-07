@@ -1,7 +1,6 @@
 import type { ApiDatabase } from './database-client.js';
 
 const batchSize = 5_000;
-const maximumBatches = 100;
 
 export async function pruneDailyLinkAnalytics(
   database: ApiDatabase,
@@ -22,7 +21,7 @@ export async function pruneDailyLinkAnalytics(
   )).toISOString().slice(0, 10);
 
   let deleted = 0;
-  for (let batch = 0; batch < maximumBatches; batch += 1) {
+  while (true) {
     const rows = await database.unsafe(
       'WITH stale AS (' +
       'SELECT ctid FROM moduqr.link_clicks_daily WHERE day < $1::date LIMIT $2' +
