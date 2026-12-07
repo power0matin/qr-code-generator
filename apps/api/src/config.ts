@@ -92,7 +92,7 @@ export function loadApiConfig(environment: NodeJS.ProcessEnv): ApiRuntimeConfig 
     !apiKeyPepper ||
     Buffer.byteLength(apiKeyPepper, 'utf8') < 32 ||
     Buffer.byteLength(apiKeyPepper, 'utf8') > 256 ||
-    /[\\u0000-\\u001f\\u007f]/.test(apiKeyPepper)
+    /[\u0000-\u001f\u007f]/.test(apiKeyPepper)
   ) {
     throw new Error('API_KEY_PEPPER must contain 32 to 256 printable bytes');
   }
