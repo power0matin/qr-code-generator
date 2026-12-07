@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+test.use({ serviceWorkers: 'block' });
+
 test('home has product metadata and structured data', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(/Free QR Code Generator & Designer/);
@@ -23,7 +25,7 @@ test('dynamic link dashboard stays noindex and keeps the API key out of browser 
   const apiOrigin = 'https://api.example.test';
   const pageOrigin = new URL(page.url()).origin;
   const corsHeaders = { 'access-control-allow-origin': pageOrigin, vary: 'Origin' };
-  await page.route('**/v1/links**', async (route) => {
+  await page.route('https://api.example.test/v1/links**', async (route) => {
     const method = route.request().method();
     if (method === 'OPTIONS') {
       await route.fulfill({
@@ -96,7 +98,7 @@ test('dynamic link dashboard stays noindex and keeps the API key out of browser 
   await page.getByLabel('API origin').fill(apiOrigin);
   await page.getByLabel('API key').fill(apiKey);
   await page.getByRole('button', { name: 'Connect' }).click();
-  await expect(page.getByText('Connected to ' + apiOrigin)).toBeVisible();
+  await expect(page.locator('.dynamic-connection-bar strong')).toHaveText('Connected to ' + apiOrigin);
 
   await page.getByLabel('Destination URL').fill('https://example.com/campaign');
   await page.getByLabel('Label (optional)').fill('E2E campaign');
