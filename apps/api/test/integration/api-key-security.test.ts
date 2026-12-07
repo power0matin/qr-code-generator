@@ -26,6 +26,7 @@ async function listen(): Promise<void> {
   if (!database) throw new Error('Integration database is not initialized');
   server = createHealthServer({
     probeDatabase: async () => true,
+    corsAllowedOrigins: ['https://studio.example.test'],
     handleApiRequest: (request, response, requestId) =>
       handleApiRequest(database as ApiDatabase, request, response, requestId, {
         apiKeyPepper: testApiKeyPepper,
@@ -117,6 +118,27 @@ describe('Phase 3B tenant API-key security', () => {
     );
 
     await listen();
+
+    const allowedPreflight = await fetch(origin + '/v1/links', {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'https://studio.example.test',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'authorization,content-type,idempotency-key',
+      },
+    });
+    expect(allowedPreflight.status).toBe(204);
+    expect(allowedPreflight.headers.get('access-control-allow-origin')).toBe('https://studio.example.test');
+    expect(allowedPreflight.headers.get('access-control-allow-headers')).toContain('Idempotency-Key');
+
+    const deniedPreflight = await fetch(origin + '/v1/links', {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'https://untrusted.example.test',
+        'access-control-request-method': 'POST',
+      },
+    });
+    expect(deniedPreflight.status).toBe(403);
 
     const unauthenticated = await apiRequest('/v1/api-keys');
     expect(unauthenticated.status).toBe(401);

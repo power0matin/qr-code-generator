@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadApiConfig, parseDatabaseUrl, parsePublicRedirectOrigin } from '../../src/config.js';
+import { loadApiConfig, parseDatabaseUrl, parsePublicRedirectOrigin, parseCorsAllowedOrigins } from '../../src/config.js';
 
 const testPepper = 'moduqr-unit-test-pepper-32-bytes-minimum';
 
@@ -59,6 +59,18 @@ describe('database configuration', () => {
     expect(() => parsePublicRedirectOrigin('https://links.example.com/base')).toThrow();
   });
 
+  it('parses a strict CORS allowlist', () => {
+    expect(parseCorsAllowedOrigins(undefined)).toEqual([]);
+    expect(parseCorsAllowedOrigins('https://app.example.test, https://admin.example.test')).toEqual([
+      'https://app.example.test',
+      'https://admin.example.test',
+    ]);
+    expect(parseCorsAllowedOrigins('http://localhost:3000')).toEqual(['http://localhost:3000']);
+    expect(() => parseCorsAllowedOrigins('http://app.example.test')).toThrow();
+    expect(() => parseCorsAllowedOrigins('https://app.example.test,https://app.example.test')).toThrow();
+    expect(() => parseCorsAllowedOrigins('https://app.example.test/path')).toThrow();
+  });
+
   it('uses an explicit, bounded API runtime configuration', () => {
     expect(
       loadApiConfig({
@@ -67,12 +79,14 @@ describe('database configuration', () => {
         PORT: '4400',
         HOST: '127.0.0.1',
         PUBLIC_REDIRECT_ORIGIN: 'https://links.example.test',
+        API_CORS_ORIGINS: 'https://studio.example.test',
       }),
     ).toMatchObject({
       host: '127.0.0.1',
       port: 4400,
       apiKeyPepper: testPepper,
       publicRedirectOrigin: 'https://links.example.test',
+      corsAllowedOrigins: ['https://studio.example.test'],
       databaseEnvironment: {
         PGHOST: 'db.internal',
         PGPORT: '5432',

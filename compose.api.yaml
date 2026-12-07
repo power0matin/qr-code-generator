@@ -42,6 +42,7 @@ services:
     environment:
       <<: *api-environment
       API_KEY_PEPPER: ${API_KEY_PEPPER:?Set API_KEY_PEPPER in .env.api}
+      API_CORS_ORIGINS: ${API_CORS_ORIGINS:-}
       PUBLIC_REDIRECT_ORIGIN: ${PUBLIC_REDIRECT_ORIGIN:-}
     ports:
       - "127.0.0.1:${API_PORT:-4100}:4100"

@@ -25,6 +25,7 @@ export function startServer(): void {
     probeDatabase: createDatabaseProbe(config.databaseEnvironment),
     handleApiRequest: (request, response, requestId) =>
       handleApiRequest(database, request, response, requestId, config),
+    corsAllowedOrigins: config.corsAllowedOrigins,
   });
 
   server.once('error', () => {

@@ -8,6 +8,7 @@ export interface ApiRuntimeConfig {
   readonly databaseUrl: string;
   readonly apiKeyPepper: string;
   readonly publicRedirectOrigin: string | null;
+  readonly corsAllowedOrigins: readonly string[];
   readonly databaseEnvironment: NodeJS.ProcessEnv;
 }
 
@@ -101,6 +102,26 @@ export function parsePublicRedirectOrigin(value: string | undefined): string | n
   return url.origin;
 }
 
+export function parseCorsAllowedOrigins(value: string | undefined): string[] {
+  if (value === undefined || value.trim().length === 0) return [];
+  const values = value.split(',').map((item) => item.trim());
+  if (values.length > 20 || values.some((item) => item.length === 0)) {
+    throw new Error('API_CORS_ORIGINS must contain up to 20 comma-separated HTTPS origins');
+  }
+  const origins = values.map((item) => {
+    const parsed = parsePublicRedirectOrigin(item);
+    if (!parsed) throw new Error('API_CORS_ORIGINS contains an invalid origin');
+    const host = new URL(parsed).hostname.replace(/^\\[|\\]$/g, '').toLowerCase();
+    const local = host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '::1';
+    if (!local && !parsed.startsWith('https://')) {
+      throw new Error('API_CORS_ORIGINS requires HTTPS outside localhost');
+    }
+    return parsed;
+  });
+  if (new Set(origins).size !== origins.length) throw new Error('API_CORS_ORIGINS contains duplicate origins');
+  return origins;
+}
+
 export function loadApiConfig(environment: NodeJS.ProcessEnv): ApiRuntimeConfig {
   const databaseUrl = environment['DATABASE_URL'];
   if (!databaseUrl) throw new Error('DATABASE_URL is required');
@@ -132,6 +153,7 @@ export function loadApiConfig(environment: NodeJS.ProcessEnv): ApiRuntimeConfig 
     databaseUrl,
     apiKeyPepper,
     publicRedirectOrigin: parsePublicRedirectOrigin(environment['PUBLIC_REDIRECT_ORIGIN']),
+    corsAllowedOrigins: parseCorsAllowedOrigins(environment['API_CORS_ORIGINS']),
     databaseEnvironment: parseDatabaseUrl(databaseUrl),
   };
 }
