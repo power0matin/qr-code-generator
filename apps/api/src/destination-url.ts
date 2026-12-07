@@ -114,5 +114,7 @@ export function normalizeDestinationUrl(value: unknown, redirectOrigin: string |
   }
 
   if (redirectOrigin && parsed.origin === redirectOrigin) return null;
-  return parsed.toString();
+  const normalized = parsed.toString();
+  if (normalized.length > maximumDestinationLength) return null;
+  return normalized;
 }
