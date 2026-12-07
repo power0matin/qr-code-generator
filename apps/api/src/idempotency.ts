@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { ApiDatabase } from './database-client.js';
 
+type IdempotencyQueryExecutor = Pick<ApiDatabase, 'unsafe'>;
+
 export type IdempotencyReservation =
   | { readonly state: 'created' }
   | { readonly state: 'replay'; readonly responseStatus: number | null; readonly responseMetadata: Record<string, unknown> }
@@ -39,8 +41,8 @@ export function assertSafeIdempotencyMetadata(metadata: Record<string, unknown>)
   return serialized;
 }
 
-export async function reserveIdempotencyRecord(
-  database: ApiDatabase,
+export async function reserveIdempotencyRecordInTransaction(
+  database: IdempotencyQueryExecutor,
   tenantId: string,
   idempotencyKey: string,
   operation: string,
@@ -60,62 +62,80 @@ export async function reserveIdempotencyRecord(
     throw new Error('Idempotency expiry is invalid');
   }
 
-  return database.begin(async (transaction) => {
-    await transaction.unsafe(
-      'DELETE FROM moduqr.idempotency_records ' +
-      'WHERE tenant_id = $1::uuid AND expires_at <= now()',
-      [tenantId],
-    );
+  await database.unsafe(
+    'DELETE FROM moduqr.idempotency_records ' +
+    'WHERE tenant_id = $1::uuid AND expires_at <= now()',
+    [tenantId],
+  );
 
-    const inserted = await transaction.unsafe(
-      'INSERT INTO moduqr.idempotency_records ' +
-      '(tenant_id, idempotency_key, operation, request_hash, expires_at) ' +
-      'VALUES ($1::uuid, $2, $3, $4, $5) ' +
-      'ON CONFLICT (tenant_id, idempotency_key) DO NOTHING RETURNING idempotency_key',
-      [tenantId, idempotencyKey, operation, requestHash, expiresAt],
-    );
-    if (inserted.length === 1) return { state: 'created' };
+  const inserted = await database.unsafe(
+    'INSERT INTO moduqr.idempotency_records ' +
+    '(tenant_id, idempotency_key, operation, request_hash, expires_at) ' +
+    'VALUES ($1::uuid, $2, $3, $4, $5) ' +
+    'ON CONFLICT (tenant_id, idempotency_key) DO NOTHING RETURNING idempotency_key',
+    [tenantId, idempotencyKey, operation, requestHash, expiresAt],
+  );
+  if (inserted.length === 1) return { state: 'created' };
 
-    const existing = await transaction.unsafe(
-      'SELECT request_hash AS "requestHash", operation, response_status AS "responseStatus", ' +
-      'response_metadata AS "responseMetadata", expires_at AS "expiresAt" ' +
-      'FROM moduqr.idempotency_records ' +
-      'WHERE tenant_id = $1::uuid AND idempotency_key = $2 FOR UPDATE',
-      [tenantId, idempotencyKey],
-    ) as Array<{
-      requestHash: string;
-      operation: string;
-      responseStatus: number | null;
-      responseMetadata: Record<string, unknown> | string;
-      expiresAt: Date;
-    }>;
+  const existing = await database.unsafe(
+    'SELECT request_hash AS "requestHash", operation, response_status AS "responseStatus", ' +
+    'response_metadata AS "responseMetadata", expires_at AS "expiresAt" ' +
+    'FROM moduqr.idempotency_records ' +
+    'WHERE tenant_id = $1::uuid AND idempotency_key = $2 FOR UPDATE',
+    [tenantId, idempotencyKey],
+  ) as Array<{
+    requestHash: string;
+    operation: string;
+    responseStatus: number | null;
+    responseMetadata: Record<string, unknown> | string;
+    expiresAt: Date;
+  }>;
 
-    const record = existing[0];
-    if (!record || record.expiresAt.getTime() <= Date.now()) return { state: 'conflict' };
-    if (record.requestHash !== requestHash || record.operation !== operation) return { state: 'conflict' };
+  const record = existing[0];
+  if (!record || record.expiresAt.getTime() <= Date.now()) return { state: 'conflict' };
+  if (record.requestHash !== requestHash || record.operation !== operation) return { state: 'conflict' };
 
-    let responseMetadata: Record<string, unknown> = {};
-    try {
-      const decoded: unknown = typeof record.responseMetadata === 'string'
-        ? JSON.parse(record.responseMetadata)
-        : record.responseMetadata;
-      if (decoded !== null && typeof decoded === 'object' && !Array.isArray(decoded)) {
-        responseMetadata = decoded as Record<string, unknown>;
-      }
-    } catch {
-      return { state: 'conflict' };
+  let responseMetadata: Record<string, unknown> = {};
+  try {
+    const decoded: unknown = typeof record.responseMetadata === 'string'
+      ? JSON.parse(record.responseMetadata)
+      : record.responseMetadata;
+    if (decoded !== null && typeof decoded === 'object' && !Array.isArray(decoded)) {
+      responseMetadata = decoded as Record<string, unknown>;
     }
+  } catch {
+    return { state: 'conflict' };
+  }
 
-    return {
-      state: 'replay',
-      responseStatus: record.responseStatus,
-      responseMetadata,
-    };
-  });
+  return {
+    state: 'replay',
+    responseStatus: record.responseStatus,
+    responseMetadata,
+  };
 }
 
-export async function completeIdempotencyRecord(
+export async function reserveIdempotencyRecord(
   database: ApiDatabase,
+  tenantId: string,
+  idempotencyKey: string,
+  operation: string,
+  requestHash: string,
+  expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1_000),
+): Promise<IdempotencyReservation> {
+  return database.begin((transaction) =>
+    reserveIdempotencyRecordInTransaction(
+      transaction,
+      tenantId,
+      idempotencyKey,
+      operation,
+      requestHash,
+      expiresAt,
+    ),
+  );
+}
+
+export async function completeIdempotencyRecordInTransaction(
+  database: IdempotencyQueryExecutor,
   tenantId: string,
   idempotencyKey: string,
   operation: string,
@@ -138,4 +158,24 @@ export async function completeIdempotencyRecord(
     [tenantId, idempotencyKey, operation, requestHash, responseStatus, serializedMetadata],
   );
   return rows.length === 1;
+}
+
+export async function completeIdempotencyRecord(
+  database: ApiDatabase,
+  tenantId: string,
+  idempotencyKey: string,
+  operation: string,
+  requestHash: string,
+  responseStatus: number,
+  responseMetadata: Record<string, unknown>,
+): Promise<boolean> {
+  return completeIdempotencyRecordInTransaction(
+    database,
+    tenantId,
+    idempotencyKey,
+    operation,
+    requestHash,
+    responseStatus,
+    responseMetadata,
+  );
 }
