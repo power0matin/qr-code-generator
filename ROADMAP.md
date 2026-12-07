@@ -46,7 +46,7 @@ The management surface is limited to `/v1/api-keys`. Key creation/rotation secre
 
 Acceptance requires frozen install, lint, typecheck, unit tests, production build, PostgreSQL integration, runtime container load, Compose validation, CodeQL and no static web regression. The implementation is under review in PR #20; it remains unmerged and undeployed until the full acceptance gate passes.
 
-### Phase 3C — Dynamic links and redirects — Implementation in progress
+### Phase 3C — Dynamic links and redirects — Implementation and automated validation complete; review pending
 
 The `phase3/3c-dynamic-links` branch implements:
 
@@ -56,10 +56,11 @@ The `phase3/3c-dynamic-links` branch implements:
 - Public temporary 302 redirects with no-store semantics; HEAD does not count as a redirect request.
 - A noindex web dashboard whose API key is held in page memory only.
 - An explicit CORS origin allowlist for cross-origin dashboard access.
+- Responsive layout, horizontal-overflow and WCAG 2.1 A/AA browser checks.
 
-Acceptance still requires the complete CI and CodeQL gates, PostgreSQL integration, browser E2E, responsive/accessibility QA and operational review. The branch is not merged or deployed.
+The full automated acceptance gate passed on implementation commit `7d3741c465aaa0597cf86712e037dd7134c6bdab`: CI quality/API/E2E and CodeQL succeeded on both Push and Pull Request events. Each E2E run reported 217 passed, 8 intentionally skipped, 0 unexpected and 0 flaky tests. Security and operational review remain pending. The branch is not merged or deployed.
 
-### Phase 3D — Privacy-respecting analytics — Implementation in progress
+### Phase 3D — Privacy-respecting analytics — Implementation and automated validation complete; review pending
 
 - Atomic daily tenant/link aggregates for successful GET redirect requests only.
 - Tenant-scoped `analytics:read` endpoint and a minimal 30-day dashboard chart.
@@ -67,9 +68,9 @@ Acceptance still requires the complete CI and CodeQL gates, PostgreSQL integrati
 - HEAD requests do not count. Metrics are labelled redirect requests, not guaranteed human scans.
 - 90-day retention via a bounded, manually scheduled CLI task; link deletion cascades its aggregates.
 
-Acceptance requires aggregation correctness, write-failure resilience, retention tests, tenant isolation, and privacy/security review.
+Automated coverage for aggregation correctness, write-failure resilience, retention and tenant isolation passed as part of the Phase 3C branch CI and PostgreSQL integration gate. Privacy/security and operational review remain pending; this phase is not yet merged or deployed.
 
-### Phase 3E — Developer platform — Implementation in progress
+### Phase 3E — Developer platform — First HTTP-contract increment implemented; compatibility review pending
 
 The current branch adds the first contract increment:
 
@@ -77,7 +78,8 @@ The current branch adds the first contract increment:
 - Public `GET /v1/openapi.json` endpoint; the API does not require a bearer key to retrieve the contract.
 - Contract tests for create/update body validation, analytics range parsing and documented routes.
 - API examples, scope requirements and error behavior in `apps/api/README.md`.
+- API contract package, runtime integration and documented response schemas pass the current quality and PostgreSQL/API acceptance gates.
 
-The HTTP contract is not yet a stable public compatibility commitment. SDK, React helper, CLI, embed and MCP integrations stay deferred until the runtime and OpenAPI contracts pass CI, integration and browser regression gates and have been reviewed for compatibility/versioning.
+The HTTP contract is still not a stable public compatibility commitment. SDK, React helper, CLI, embed and MCP integrations stay deferred until the HTTP surface has received explicit compatibility/versioning review and is ready to be treated as a stable public contract.
 
 Each phase is gated by regression, accessibility, performance, dependency, privacy, security and operational reviews.
