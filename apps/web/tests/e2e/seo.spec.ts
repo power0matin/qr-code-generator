@@ -20,14 +20,29 @@ test('dynamic link dashboard stays noindex and keeps the API key out of browser 
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/i);
 
   const apiKey = 'mqk_live_AbCdEf123456.' + 'A'.repeat(43);
-  const apiOrigin = new URL(page.url()).origin;
+  const apiOrigin = 'https://api.example.test';
+  const pageOrigin = new URL(page.url()).origin;
+  const corsHeaders = { 'access-control-allow-origin': pageOrigin, vary: 'Origin' };
   await page.route('**/v1/links**', async (route) => {
     const method = route.request().method();
+    if (method === 'OPTIONS') {
+      await route.fulfill({
+        status: 204,
+        headers: {
+          'access-control-allow-origin': pageOrigin,
+          'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+          'access-control-allow-headers': 'Authorization, Content-Type, Idempotency-Key, X-Request-Id',
+          'access-control-max-age': '600',
+        },
+      });
+      return;
+    }
     if (method === 'GET' && route.request().url().includes('/analytics')) {
       const today = '2026-12-07';
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
+        headers: corsHeaders,
         body: JSON.stringify({
           data: {
             linkId: '550e8400-e29b-41d4-a716-446655440000',
@@ -47,6 +62,7 @@ test('dynamic link dashboard stays noindex and keeps the API key out of browser 
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
+        headers: corsHeaders,
         body: JSON.stringify({ data: { items: [], nextCursor: null }, requestId: 'e2e-list' }),
       });
       return;
@@ -55,6 +71,7 @@ test('dynamic link dashboard stays noindex and keeps the API key out of browser 
       await route.fulfill({
         status: 201,
         contentType: 'application/json',
+        headers: corsHeaders,
         body: JSON.stringify({
           data: {
             id: '550e8400-e29b-41d4-a716-446655440000',
@@ -72,7 +89,8 @@ test('dynamic link dashboard stays noindex and keeps the API key out of browser 
       });
       return;
     }
-    await route.fulfill({ status: 405, contentType: 'application/json', body: '{}' });
+    await route.fulfill({ status: 405, contentType: 'application/json',
+        headers: corsHeaders, body: '{}' });
   });
 
   await page.getByLabel('API origin').fill(apiOrigin);
