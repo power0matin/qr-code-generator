@@ -313,6 +313,32 @@ const rateLimitExceededResponse = {
 
 const serviceUnavailableResponse = errorResponse('The service or a required dependency is unavailable.');
 
+const healthMethodNotAllowedResponse = {
+  description: 'Method not allowed.',
+  headers: {
+    Allow: { description: 'Allowed methods for this resource.', schema: { type: 'string' } },
+  },
+  content: {
+    'application/json': {
+      schema: {
+        type: 'object',
+        required: ['status', 'requestId'],
+        properties: {
+          status: { type: 'string', const: 'method_not_allowed' },
+          requestId: { type: 'string' },
+        },
+      },
+    },
+  },
+};
+
+const emptyMethodNotAllowedResponse = {
+  description: 'Method not allowed.',
+  headers: {
+    Allow: { description: 'Allowed methods for this resource.', schema: { type: 'string' } },
+  },
+};
+
 const bearer = [{ BearerAuth: [] }];
 const parameter = (name, description, schema, required = true, location = 'path') => ({
   name, in: location, required, description, schema,
@@ -334,16 +360,16 @@ export const openApiDocument = {
   ],
   paths: {
     '/health/live': {
-      get: { tags: ['Health'], summary: 'Check process liveness', responses: { '200': { description: 'The API process is alive.' } } },
-      head: { tags: ['Health'], summary: 'Check process liveness headers', responses: { '200': { description: 'The API process is alive.' } } },
+      get: { tags: ['Health'], summary: 'Check process liveness', responses: { '200': { description: 'The API process is alive.' }, '405': healthMethodNotAllowedResponse } },
+      head: { tags: ['Health'], summary: 'Check process liveness headers', responses: { '200': { description: 'The API process is alive.' }, '405': healthMethodNotAllowedResponse } },
     },
     '/health/ready': {
-      get: { tags: ['Health'], summary: 'Check database readiness', responses: { '200': { description: 'Database is ready.' }, '503': { description: 'Database is unavailable.' } } },
-      head: { tags: ['Health'], summary: 'Check database readiness headers', responses: { '200': { description: 'Database is ready.' }, '503': { description: 'Database is unavailable.' } } },
+      get: { tags: ['Health'], summary: 'Check database readiness', responses: { '200': { description: 'Database is ready.' }, '503': { description: 'Database is unavailable.' }, '405': healthMethodNotAllowedResponse } },
+      head: { tags: ['Health'], summary: 'Check database readiness headers', responses: { '200': { description: 'Database is ready.' }, '503': { description: 'Database is unavailable.' }, '405': healthMethodNotAllowedResponse } },
     },
     '/v1/openapi.json': {
-      get: { tags: ['Health'], summary: 'Get this OpenAPI contract', responses: { '200': { description: 'OpenAPI 3.1 document.' } } },
-      head: { tags: ['Health'], summary: 'Get OpenAPI contract response headers', responses: { '200': { description: 'OpenAPI 3.1 response headers without a body.' } } },
+      get: { tags: ['Health'], summary: 'Get this OpenAPI contract', responses: { '200': { description: 'OpenAPI 3.1 document.' }, '405': emptyMethodNotAllowedResponse } },
+      head: { tags: ['Health'], summary: 'Get OpenAPI contract response headers', responses: { '200': { description: 'OpenAPI 3.1 response headers without a body.' }, '405': emptyMethodNotAllowedResponse } },
     },
     '/v1/links': {
       get: {
@@ -450,7 +476,7 @@ export const openApiDocument = {
         tags: ['Redirects'], summary: 'Resolve a public dynamic link',
         parameters: [parameter('code', 'Opaque public link code.', { type: 'string', pattern: '^[A-Za-z0-9_-]{22}$' })],
         responses: {
-          '302': { description: 'Temporary redirect.', headers: { Location: { schema: { type: 'string', format: 'uri' } }, 'Cache-Control': { schema: { type: 'string', const: 'no-store' } } } },
+          '302': { description: 'Temporary redirect.', headers: { Location: { schema: { type: 'string', format: 'uri' } }, 'Cache-Control': { schema: { type: 'string', const: 'no-store' } }, 'Referrer-Policy': { schema: { type: 'string', const: 'no-referrer' } }, 'X-Content-Type-Options': { schema: { type: 'string', const: 'nosniff' } } } },
           '404': errorResponse('Unknown, disabled or expired link.'),
           '405': methodNotAllowedResponse,
         },
@@ -459,7 +485,7 @@ export const openApiDocument = {
         tags: ['Redirects'], summary: 'Resolve redirect headers without recording analytics',
         parameters: [parameter('code', 'Opaque public link code.', { type: 'string', pattern: '^[A-Za-z0-9_-]{22}$' })],
         responses: {
-          '302': { description: 'Redirect headers only; no aggregate is incremented.' },
+          '302': { description: 'Redirect headers only; no aggregate is incremented.', headers: { Location: { schema: { type: 'string', format: 'uri' } }, 'Cache-Control': { schema: { type: 'string', const: 'no-store' } }, 'Referrer-Policy': { schema: { type: 'string', const: 'no-referrer' } }, 'X-Content-Type-Options': { schema: { type: 'string', const: 'nosniff' } } } },
           '404': errorResponse('Unknown, disabled or expired link.'),
           '405': methodNotAllowedResponse,
         },
