@@ -101,8 +101,10 @@ Responses include a request ID and use a stable `error.code`. Common statuses:
 | 401 | Missing, invalid, expired or revoked API key |
 | 403 | Authenticated key lacks the required scope |
 | 404 | Unknown link or resource outside the authenticated tenant |
+| 405 | Method is not supported on the requested route; check the `Allow` header |
 | 409 | Idempotency conflict or attempt to remove the last managing key |
 | 413 / 415 | Request body too large or unsupported media type |
-| 429 | Per-key rate limit exceeded; check `Retry-After` |
+| 429 | Per-key rate limit exceeded; check `Retry-After` and the `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers |
+| 503 | The API service or a required dependency is unavailable |
 
 Authenticated responses use `Cache-Control: no-store`. Keys are shown once and are never returned by listing endpoints.
