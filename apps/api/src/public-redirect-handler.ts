@@ -43,13 +43,13 @@ export async function handlePublicRedirectRequest(
   const match = /^\/r\/([^/]+)$/.exec(pathname);
   const code = match?.[1];
   if (!code || !codePattern.test(code)) {
-    sendNotFound(response, requestId);
+    sendError(response, 404, 'link_not_found', 'This dynamic link is unavailable', requestId, method === 'HEAD');
     return;
   }
 
   const destination = await findActiveDynamicLinkDestination(database, code);
   if (!destination) {
-    sendNotFound(response, requestId);
+    sendError(response, 404, 'link_not_found', 'This dynamic link is unavailable', requestId, method === 'HEAD');
     return;
   }
 

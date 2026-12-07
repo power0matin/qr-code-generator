@@ -4,7 +4,7 @@ import { createApiDatabase } from '../../src/database-client.js';
 import { runMigrations } from '../../src/migrate.js';
 import { bootstrapTenant, createTenantApiKey } from '../../src/api-key-service.js';
 import { createHealthServer } from '../../src/health-server.js';
-import { handleApiKeyRequest } from '../../src/api-key-handler.js';
+import { handleApiRequest } from '../../src/api-router.js';
 import { consumeApiKeyRateLimit } from '../../src/api-rate-limit.js';
 import {
   completeIdempotencyRecord,
@@ -27,7 +27,10 @@ async function listen(): Promise<void> {
   server = createHealthServer({
     probeDatabase: async () => true,
     handleApiRequest: (request, response, requestId) =>
-      handleApiKeyRequest(database as ApiDatabase, request, response, requestId, testApiKeyPepper),
+      handleApiRequest(database as ApiDatabase, request, response, requestId, {
+        apiKeyPepper: testApiKeyPepper,
+        publicRedirectOrigin: 'https://links.example.test',
+      }),
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -293,5 +296,129 @@ describe('Phase 3B tenant API-key security', () => {
       hashIdempotencyRequest('a fresh request'),
     );
     expect(reusedReservation.state).toBe('created');
+
+    const linkCreateKey = 'dynamic-' + randomUUID();
+    const createLink = await apiRequest('/v1/links', {
+      method: 'POST',
+      token: rotated.token,
+      headers: { 'idempotency-key': linkCreateKey },
+      body: {
+        destinationUrl: 'https://example.com/original?campaign=summer',
+        label: 'Launch campaign',
+      },
+    });
+    expect(createLink.status).toBe(201);
+    const createdBody = await responseJson(createLink);
+    const createdLink = createdBody['data'] as {
+      id: string;
+      code: string;
+      destinationUrl: string;
+      label: string | null;
+      shortUrl: string;
+      status: string;
+    };
+    expect(createdLink.code).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(createdLink.destinationUrl).toBe('https://example.com/original?campaign=summer');
+    expect(createdLink.shortUrl).toBe('https://links.example.test/r/' + createdLink.code);
+    expect(createdLink.status).toBe('active');
+
+    const replayLink = await apiRequest('/v1/links', {
+      method: 'POST',
+      token: rotated.token,
+      headers: { 'idempotency-key': linkCreateKey },
+      body: {
+        destinationUrl: 'https://example.com/original?campaign=summer',
+        label: 'Launch campaign',
+      },
+    });
+    expect(replayLink.status).toBe(201);
+    expect((await responseJson(replayLink))['replayed']).toBe(true);
+    expect(((await responseJson(createLink))['data'] as { id: string }).id).toBe(createdLink.id);
+
+    const conflictingLinkReplay = await apiRequest('/v1/links', {
+      method: 'POST',
+      token: rotated.token,
+      headers: { 'idempotency-key': linkCreateKey },
+      body: { destinationUrl: 'https://example.com/a-different-campaign' },
+    });
+    expect(conflictingLinkReplay.status).toBe(409);
+
+    const unsafeDestination = await apiRequest('/v1/links', {
+      method: 'POST',
+      token: rotated.token,
+      body: { destinationUrl: 'http://127.0.0.1/admin' },
+    });
+    expect(unsafeDestination.status).toBe(400);
+
+    const unsafeScheme = await apiRequest('/v1/links', {
+      method: 'POST',
+      token: rotated.token,
+      body: { destinationUrl: 'javascript:alert(1)' },
+    });
+    expect(unsafeScheme.status).toBe(400);
+
+    const firstRedirect = await apiRequest('/r/' + createdLink.code + '?url=https%3A%2F%2Fevil.example');
+    expect(firstRedirect.status).toBe(302);
+    expect(firstRedirect.headers.get('location')).toBe('https://example.com/original?campaign=summer');
+    expect(firstRedirect.headers.get('cache-control')).toBe('no-store');
+
+    const headRedirect = await apiRequest('/r/' + createdLink.code, { method: 'HEAD' });
+    expect(headRedirect.status).toBe(302);
+    expect(headRedirect.headers.get('location')).toBe('https://example.com/original?campaign=summer');
+    expect(await headRedirect.text()).toBe('');
+
+    const changedDestination = await apiRequest('/v1/links/' + createdLink.id, {
+      method: 'PATCH',
+      token: rotated.token,
+      body: { destinationUrl: 'https://example.net/updated', label: null },
+    });
+    expect(changedDestination.status).toBe(200);
+    const changedBody = await responseJson(changedDestination);
+    expect((changedBody['data'] as { shortUrl: string }).shortUrl).toBe(createdLink.shortUrl);
+    const updatedRedirect = await apiRequest('/r/' + createdLink.code);
+    expect(updatedRedirect.status).toBe(302);
+    expect(updatedRedirect.headers.get('location')).toBe('https://example.net/updated');
+
+    const linkReadKey = await createTenantApiKey(
+      database,
+      secondaryTenantId,
+      ['links:read'],
+      new Date(Date.now() + 30 * 24 * 60 * 60 * 1_000),
+      testApiKeyPepper,
+    );
+    const crossTenantRead = await apiRequest('/v1/links/' + createdLink.id, { token: linkReadKey.token });
+    expect(crossTenantRead.status).toBe(404);
+
+    const restrictedWriteKey = await createTenantApiKey(
+      database,
+      secondaryTenantId,
+      ['links:read'],
+      new Date(Date.now() + 30 * 24 * 60 * 60 * 1_000),
+      testApiKeyPepper,
+    );
+    const deniedCreate = await apiRequest('/v1/links', {
+      method: 'POST',
+      token: restrictedWriteKey.token,
+      body: { destinationUrl: 'https://example.org/' },
+    });
+    expect(deniedCreate.status).toBe(403);
+
+    const disabledLink = await apiRequest('/v1/links/' + createdLink.id, {
+      method: 'DELETE',
+      token: rotated.token,
+    });
+    expect(disabledLink.status).toBe(200);
+    expect((await responseJson(disabledLink))['data']).toMatchObject({ status: 'disabled' });
+    const disabledRedirect = await apiRequest('/r/' + createdLink.code);
+    expect(disabledRedirect.status).toBe(404);
+
+    const unknownRedirect = await apiRequest('/r/' + 'A'.repeat(22));
+    expect(unknownRedirect.status).toBe(404);
+
+    const listLinks = await apiRequest('/v1/links?limit=1', { token: rotated.token });
+    expect(listLinks.status).toBe(200);
+    const listBody = await responseJson(listLinks);
+    expect(listBody['data']).toHaveProperty('items');
+
   }, 60_000);
 });

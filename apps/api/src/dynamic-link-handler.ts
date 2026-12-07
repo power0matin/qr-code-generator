@@ -262,40 +262,39 @@ export async function handleDynamicLinkManagementRequest(
     const idempotencyKey = idempotencyHeader;
     let requestHash: string | null = null;
     if (idempotencyKey !== undefined) {
-      try {
-        requestHash = hashIdempotencyRequest(JSON.stringify({
-          operation: 'link.create',
-          destinationUrl,
-          label,
-          expiresAt: expiresAt?.toISOString() ?? null,
-        }));
-        const reservation = await reserveIdempotencyRecord(
-          database,
-          identity.tenantId,
-          idempotencyKey,
-          'link.create',
-          requestHash,
-        );
-        if (reservation.state === 'conflict') {
-          routeError(response, 409, 'idempotency_conflict', 'The Idempotency-Key was already used for a different request', requestId);
-          return;
-        }
-        if (reservation.state === 'replay') {
-          const resourceId = reservation.responseMetadata['resourceId'];
-          if (reservation.responseStatus === null || typeof resourceId !== 'string' || !uuidPattern.test(resourceId)) {
-            routeError(response, 409, 'idempotency_in_progress', 'A request using this Idempotency-Key is still being processed', requestId);
-            return;
-          }
-          const existing = await getTenantDynamicLink(database, identity.tenantId, resourceId, redirectOrigin);
-          if (!existing) {
-            routeError(response, 409, 'idempotency_result_unavailable', 'The original request result is no longer available', requestId);
-            return;
-          }
-          sendJson(response, reservation.responseStatus, { data: existing, replayed: true }, requestId);
-          return;
-        }
-      } catch {
+      if (!/^[A-Za-z0-9._:-]{1,128}$/.test(idempotencyKey)) {
         routeError(response, 400, 'invalid_idempotency_key', 'The Idempotency-Key is invalid', requestId);
+        return;
+      }
+      requestHash = hashIdempotencyRequest(JSON.stringify({
+        operation: 'link.create',
+        destinationUrl,
+        label,
+        expiresAt: expiresAt?.toISOString() ?? null,
+      }));
+      const reservation = await reserveIdempotencyRecord(
+        database,
+        identity.tenantId,
+        idempotencyKey,
+        'link.create',
+        requestHash,
+      );
+      if (reservation.state === 'conflict') {
+        routeError(response, 409, 'idempotency_conflict', 'The Idempotency-Key was already used for a different request', requestId);
+        return;
+      }
+      if (reservation.state === 'replay') {
+        const resourceId = reservation.responseMetadata['resourceId'];
+        if (reservation.responseStatus === null || typeof resourceId !== 'string' || !uuidPattern.test(resourceId)) {
+          routeError(response, 409, 'idempotency_in_progress', 'A request using this Idempotency-Key is still being processed', requestId);
+          return;
+        }
+        const existing = await getTenantDynamicLink(database, identity.tenantId, resourceId, redirectOrigin);
+        if (!existing) {
+          routeError(response, 409, 'idempotency_result_unavailable', 'The original request result is no longer available', requestId);
+          return;
+        }
+        sendJson(response, reservation.responseStatus, { data: existing, replayed: true }, requestId);
         return;
       }
     }
