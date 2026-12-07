@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { parseAnalyticsDays, parseCreateDynamicLinkRequest, parseUpdateDynamicLinkRequest } from '@moduqr/api-contracts';
 import { authenticateApiKey } from './api-key-auth.js';
 import { hasApiKeyScope } from './api-key-crypto.js';
 import { normalizeDestinationUrl } from './destination-url.js';
@@ -80,10 +81,6 @@ async function readJsonBody(request: IncomingMessage): Promise<RequestBody> {
     throw new InvalidBodyError();
   }
   return parsed as RequestBody;
-}
-
-function hasOnlyAllowedFields(body: RequestBody, allowed: readonly string[]): boolean {
-  return Object.keys(body).every((key) => allowed.includes(key));
 }
 
 function parseLabel(value: unknown): string | null | undefined {
@@ -202,12 +199,8 @@ export async function handleDynamicLinkManagementRequest(
       return;
     }
     const daysValues = url.searchParams.getAll('days');
-    if (daysValues.length > 1 || (daysValues.length === 1 && !/^\d{1,2}$/.test(daysValues[0] ?? ''))) {
-      routeError(response, 400, 'invalid_days', 'Days must be an integer from 1 to 90', requestId);
-      return;
-    }
-    const days = Number(daysValues[0] ?? '30');
-    if (days < 1 || days > 90) {
+    const days = parseAnalyticsDays(daysValues[0] ?? null, daysValues.length > 1);
+    if (days === null) {
       routeError(response, 400, 'invalid_days', 'Days must be an integer from 1 to 90', requestId);
       return;
     }
@@ -270,14 +263,15 @@ export async function handleDynamicLinkManagementRequest(
       sendBodyError(response, error, requestId);
       return;
     }
-    if (!hasOnlyAllowedFields(body, ['destinationUrl', 'label', 'expiresAt'])) {
-      routeError(response, 400, 'invalid_fields', 'Only destinationUrl, label and expiresAt are accepted', requestId);
+    const contract = parseCreateDynamicLinkRequest(body);
+    if (!contract) {
+      routeError(response, 400, 'invalid_fields', 'Only destinationUrl, label and expiresAt are accepted with valid types', requestId);
       return;
     }
 
-    const destinationUrl = normalizeDestinationUrl(body['destinationUrl'], redirectOrigin);
-    const label = parseLabel(body['label']);
-    const expiresAt = parseExpiry(body['expiresAt'], false);
+    const destinationUrl = normalizeDestinationUrl(contract.destinationUrl, redirectOrigin);
+    const label = parseLabel(contract.label);
+    const expiresAt = parseExpiry(contract.expiresAt, false);
     if (!destinationUrl || label === undefined || expiresAt === undefined) {
       routeError(response, 400, 'invalid_link', 'Destination, label or expiry is invalid', requestId);
       return;
@@ -378,45 +372,43 @@ export async function handleDynamicLinkManagementRequest(
       sendBodyError(response, error, requestId);
       return;
     }
-    if (
-      Object.keys(body).length === 0 ||
-      !hasOnlyAllowedFields(body, ['destinationUrl', 'label', 'expiresAt', 'status'])
-    ) {
-      routeError(response, 400, 'invalid_fields', 'Provide destinationUrl, label, expiresAt or status', requestId);
+    const contract = parseUpdateDynamicLinkRequest(body);
+    if (!contract) {
+      routeError(response, 400, 'invalid_fields', 'Provide valid destinationUrl, label, expiresAt or status fields', requestId);
       return;
     }
 
     const patch: DynamicLinkPatch = {};
-    if (Object.prototype.hasOwnProperty.call(body, 'destinationUrl')) {
-      const destinationUrl = normalizeDestinationUrl(body['destinationUrl'], redirectOrigin);
+    if (Object.prototype.hasOwnProperty.call(contract, 'destinationUrl')) {
+      const destinationUrl = normalizeDestinationUrl(contract.destinationUrl, redirectOrigin);
       if (!destinationUrl) {
         routeError(response, 400, 'invalid_destination', 'Destination URL is invalid', requestId);
         return;
       }
       Object.assign(patch, { destinationUrl });
     }
-    if (Object.prototype.hasOwnProperty.call(body, 'label')) {
-      const label = parseLabel(body['label']);
+    if (Object.prototype.hasOwnProperty.call(contract, 'label')) {
+      const label = parseLabel(contract.label);
       if (label === undefined) {
         routeError(response, 400, 'invalid_label', 'Label must contain at most 120 printable characters', requestId);
         return;
       }
       Object.assign(patch, { label });
     }
-    if (Object.prototype.hasOwnProperty.call(body, 'expiresAt')) {
-      const expiresAt = parseExpiry(body['expiresAt'], true);
+    if (Object.prototype.hasOwnProperty.call(contract, 'expiresAt')) {
+      const expiresAt = parseExpiry(contract.expiresAt, true);
       if (expiresAt === undefined) {
         routeError(response, 400, 'invalid_expiry', 'Expiry must be a future ISO-8601 timestamp or null', requestId);
         return;
       }
       Object.assign(patch, { expiresAt });
     }
-    if (Object.prototype.hasOwnProperty.call(body, 'status')) {
-      if (body['status'] !== 'active' && body['status'] !== 'disabled') {
+    if (Object.prototype.hasOwnProperty.call(contract, 'status')) {
+      if (contract.status !== 'active' && contract.status !== 'disabled') {
         routeError(response, 400, 'invalid_status', 'Status must be active or disabled', requestId);
         return;
       }
-      Object.assign(patch, { status: body['status'] });
+      Object.assign(patch, { status: contract.status });
     }
 
     const updated = await updateTenantDynamicLink(database, identity.tenantId, linkId, patch, redirectOrigin);
