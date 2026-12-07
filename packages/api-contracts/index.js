@@ -294,13 +294,6 @@ const errorResponse = (description) => ({
   },
 });
 
-const methodNotAllowedResponse = {
-  ...errorResponse('Method not allowed.'),
-  headers: {
-    Allow: { description: 'Allowed methods for this resource.', schema: { type: 'string' } },
-  },
-};
-
 const rateLimitExceededResponse = {
   ...errorResponse('Per-key rate limit exceeded.'),
   headers: {
@@ -312,32 +305,6 @@ const rateLimitExceededResponse = {
 };
 
 const serviceUnavailableResponse = errorResponse('The service or a required dependency is unavailable.');
-
-const healthMethodNotAllowedResponse = {
-  description: 'Method not allowed.',
-  headers: {
-    Allow: { description: 'Allowed methods for this resource.', schema: { type: 'string' } },
-  },
-  content: {
-    'application/json': {
-      schema: {
-        type: 'object',
-        required: ['status', 'requestId'],
-        properties: {
-          status: { type: 'string', const: 'method_not_allowed' },
-          requestId: { type: 'string' },
-        },
-      },
-    },
-  },
-};
-
-const emptyMethodNotAllowedResponse = {
-  description: 'Method not allowed.',
-  headers: {
-    Allow: { description: 'Allowed methods for this resource.', schema: { type: 'string' } },
-  },
-};
 
 const bearer = [{ BearerAuth: [] }];
 const parameter = (name, description, schema, required = true, location = 'path') => ({
@@ -360,18 +327,22 @@ export const openApiDocument = {
   ],
   paths: {
     '/health/live': {
-      get: { tags: ['Health'], summary: 'Check process liveness', responses: { '200': { description: 'The API process is alive.' }, '405': healthMethodNotAllowedResponse } },
-      head: { tags: ['Health'], summary: 'Check process liveness headers', responses: { '200': { description: 'The API process is alive.' }, '405': healthMethodNotAllowedResponse } },
+      description: 'Supports GET and HEAD. Other methods return 405 and include the Allow header.',
+      get: { tags: ['Health'], summary: 'Check process liveness', responses: { '200': { description: 'The API process is alive.' } } },
+      head: { tags: ['Health'], summary: 'Check process liveness headers', responses: { '200': { description: 'The API process is alive.' } } },
     },
     '/health/ready': {
-      get: { tags: ['Health'], summary: 'Check database readiness', responses: { '200': { description: 'Database is ready.' }, '503': { description: 'Database is unavailable.' }, '405': healthMethodNotAllowedResponse } },
-      head: { tags: ['Health'], summary: 'Check database readiness headers', responses: { '200': { description: 'Database is ready.' }, '503': { description: 'Database is unavailable.' }, '405': healthMethodNotAllowedResponse } },
+      description: 'Supports GET and HEAD. Other methods return 405 and include the Allow header.',
+      get: { tags: ['Health'], summary: 'Check database readiness', responses: { '200': { description: 'Database is ready.' }, '503': { description: 'Database is unavailable.' } } },
+      head: { tags: ['Health'], summary: 'Check database readiness headers', responses: { '200': { description: 'Database is ready.' }, '503': { description: 'Database is unavailable.' } } },
     },
     '/v1/openapi.json': {
-      get: { tags: ['Health'], summary: 'Get this OpenAPI contract', responses: { '200': { description: 'OpenAPI 3.1 document.' }, '405': emptyMethodNotAllowedResponse } },
-      head: { tags: ['Health'], summary: 'Get OpenAPI contract response headers', responses: { '200': { description: 'OpenAPI 3.1 response headers without a body.' }, '405': emptyMethodNotAllowedResponse } },
+      description: 'Supports GET and HEAD. Other methods return an empty 405 response with the Allow header.',
+      get: { tags: ['Health'], summary: 'Get this OpenAPI contract', responses: { '200': { description: 'OpenAPI 3.1 document.' } } },
+      head: { tags: ['Health'], summary: 'Get OpenAPI contract response headers', responses: { '200': { description: 'OpenAPI 3.1 response headers without a body.' } } },
     },
     '/v1/links': {
+      description: 'Supports GET and POST. Other methods return 405 and include the Allow header.',
       get: {
         tags: ['Links'], summary: 'List tenant-owned dynamic links', security: bearer,
         parameters: [
@@ -385,7 +356,6 @@ export const openApiDocument = {
           '400': errorResponse('Invalid limit, cursor or query parameter.'),
           '429': rateLimitExceededResponse,
           '503': errorResponse('Dynamic links are not configured on this API instance.'),
-          '405': methodNotAllowedResponse,
         },
       },
       post: {
@@ -405,11 +375,11 @@ export const openApiDocument = {
           '415': errorResponse('Content-Type must be application/json.'),
           '429': rateLimitExceededResponse,
           '503': errorResponse('Dynamic links are not configured on this API instance.'),
-          '405': methodNotAllowedResponse,
         },
       },
     },
     '/v1/links/{id}': {
+      description: 'Supports GET, PATCH and DELETE. Other methods return 405 and include the Allow header.',
       parameters: [parameter('id', 'Tenant-owned dynamic link UUID.', { type: 'string', format: 'uuid' })],
       get: {
         tags: ['Links'], summary: 'Read one dynamic link', security: bearer,
@@ -419,7 +389,6 @@ export const openApiDocument = {
           '403': errorResponse('The key lacks links:read.'),
           '404': errorResponse('Link not found in this tenant.'),
           '503': errorResponse('Dynamic links are not configured on this API instance.'),
-          '405': methodNotAllowedResponse,
           '429': rateLimitExceededResponse,
         },
       },
@@ -435,7 +404,6 @@ export const openApiDocument = {
           '413': errorResponse('Request body is too large.'),
           '415': errorResponse('Content-Type must be application/json.'),
           '503': errorResponse('Dynamic links are not configured on this API instance.'),
-          '405': methodNotAllowedResponse,
           '429': rateLimitExceededResponse,
         },
       },
@@ -447,12 +415,12 @@ export const openApiDocument = {
           '403': errorResponse('The key lacks links:delete.'),
           '404': errorResponse('Link not found in this tenant.'),
           '503': errorResponse('Dynamic links are not configured on this API instance.'),
-          '405': methodNotAllowedResponse,
           '429': rateLimitExceededResponse,
         },
       },
     },
     '/v1/links/{id}/analytics': {
+      description: 'Supports GET only. Other methods return 405 and include the Allow header.',
       get: {
         tags: ['Analytics'], summary: 'Read daily redirect-request aggregates', security: bearer,
         parameters: [
@@ -466,19 +434,18 @@ export const openApiDocument = {
           '403': errorResponse('The key lacks analytics:read.'),
           '404': errorResponse('Link not found in this tenant.'),
           '429': rateLimitExceededResponse,
-          '405': methodNotAllowedResponse,
           '503': serviceUnavailableResponse,
         },
       },
     },
     '/r/{code}': {
+      description: 'Supports GET and HEAD. Other methods return 405 and include the Allow header.',
       get: {
         tags: ['Redirects'], summary: 'Resolve a public dynamic link',
         parameters: [parameter('code', 'Opaque public link code.', { type: 'string', pattern: '^[A-Za-z0-9_-]{22}$' })],
         responses: {
           '302': { description: 'Temporary redirect.', headers: { Location: { schema: { type: 'string', format: 'uri' } }, 'Cache-Control': { schema: { type: 'string', const: 'no-store' } }, 'Referrer-Policy': { schema: { type: 'string', const: 'no-referrer' } }, 'X-Content-Type-Options': { schema: { type: 'string', const: 'nosniff' } } } },
           '404': errorResponse('Unknown, disabled or expired link.'),
-          '405': methodNotAllowedResponse,
         },
       },
       head: {
@@ -487,11 +454,11 @@ export const openApiDocument = {
         responses: {
           '302': { description: 'Redirect headers only; no aggregate is incremented.', headers: { Location: { schema: { type: 'string', format: 'uri' } }, 'Cache-Control': { schema: { type: 'string', const: 'no-store' } }, 'Referrer-Policy': { schema: { type: 'string', const: 'no-referrer' } }, 'X-Content-Type-Options': { schema: { type: 'string', const: 'nosniff' } } } },
           '404': errorResponse('Unknown, disabled or expired link.'),
-          '405': methodNotAllowedResponse,
         },
       },
     },
     '/v1/api-keys': {
+      description: 'Supports GET and POST. Other methods return 405 and include the Allow header.',
       get: {
         tags: ['API keys'], summary: 'List API key metadata', security: bearer,
         responses: {
@@ -499,7 +466,6 @@ export const openApiDocument = {
           '401': errorResponse('Missing or invalid bearer key.'),
           '403': errorResponse('The key lacks keys:manage.'),
           '429': rateLimitExceededResponse,
-          '405': methodNotAllowedResponse,
           '503': serviceUnavailableResponse,
         },
       },
@@ -520,13 +486,13 @@ export const openApiDocument = {
           '415': errorResponse('Content-Type must be application/json.'),
           '401': errorResponse('Missing or invalid bearer key.'),
           '403': errorResponse('The key lacks keys:manage.'),
-          '405': methodNotAllowedResponse,
           '429': rateLimitExceededResponse,
           '503': serviceUnavailableResponse,
         },
       },
     },
     '/v1/api-keys/{id}': {
+      description: 'Supports DELETE only. Other methods return 405 and include the Allow header.',
       delete: {
         tags: ['API keys'], summary: 'Revoke an API key', security: bearer,
         parameters: [parameter('id', 'API key UUID.', { type: 'string', format: 'uuid' })],
@@ -537,12 +503,12 @@ export const openApiDocument = {
           '404': errorResponse('Key not found in this tenant.'),
           '409': errorResponse('The last active managing key cannot be revoked.'),
           '429': rateLimitExceededResponse,
-          '405': methodNotAllowedResponse,
           '503': serviceUnavailableResponse,
         },
       },
     },
     '/v1/api-keys/{id}/rotate': {
+      description: 'Supports POST only. Other methods return 405 and include the Allow header.',
       post: {
         tags: ['API keys'], summary: 'Atomically rotate an API key', security: bearer,
         parameters: [parameter('id', 'API key UUID.', { type: 'string', format: 'uuid' })],
@@ -564,7 +530,6 @@ export const openApiDocument = {
           '413': errorResponse('Request body is too large.'),
           '415': errorResponse('Content-Type must be application/json.'),
           '429': rateLimitExceededResponse,
-          '405': methodNotAllowedResponse,
           '503': serviceUnavailableResponse,
         },
       },
