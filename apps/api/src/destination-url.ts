@@ -51,7 +51,15 @@ function isPublicIpv6(host: string): boolean {
   if (!globalUnicast) return false;
 
   const prefix32 = value >> 96n;
-  if (prefix32 === 0x20010db8n || prefix32 === 0x20010000n) return false;
+  // Documentation, benchmarking, protocol-assignment and transition ranges
+  // are not ordinary public unicast destinations. In particular, 6to4 can
+  // embed private IPv4 addresses and must not bypass the IPv4 literal filter.
+  if (
+    (prefix32 >= 0x20010000n && prefix32 <= 0x200101ffn) ||
+    prefix32 === 0x20010db8n ||
+    (value >> 112n) === 0x2002n ||
+    (value >> 108n) === 0x3fff0n
+  ) return false;
   return true;
 }
 
