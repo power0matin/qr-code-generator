@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  apiContractSchemas,
+  openApiDocument,
+  parseAnalyticsDays,
+  parseCreateDynamicLinkRequest,
+  parseUpdateDynamicLinkRequest,
+} from '../index.js';
+
+test('create link contract rejects unknown fields and malformed shapes', () => {
+  assert.deepEqual(parseCreateDynamicLinkRequest({
+    destinationUrl: 'https://example.com/campaign',
+    label: 'Launch',
+    expiresAt: null,
+  }), {
+    destinationUrl: 'https://example.com/campaign',
+    label: 'Launch',
+    expiresAt: null,
+  });
+  assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com', tenantId: 'spoof' }), null);
+  assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'javascript:alert(1)' }), null);
+  assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com\n' }), null);
+  assert.equal(parseCreateDynamicLinkRequest([]), null);
+});
+
+test('update link contract accepts only explicit non-empty fields', () => {
+  assert.deepEqual(parseUpdateDynamicLinkRequest({ status: 'disabled', label: null }), {
+    status: 'disabled',
+    label: null,
+  });
+  assert.equal(parseUpdateDynamicLinkRequest({}), null);
+  assert.equal(parseUpdateDynamicLinkRequest({ status: 'deleted' }), null);
+  assert.equal(parseUpdateDynamicLinkRequest({ tenantId: 'spoof', status: 'disabled' }), null);
+});
+
+test('analytics range is shared by runtime validation and OpenAPI', () => {
+  assert.equal(parseAnalyticsDays(null), 30);
+  assert.equal(parseAnalyticsDays('90'), 90);
+  assert.equal(parseAnalyticsDays('0'), null);
+  assert.equal(parseAnalyticsDays('91'), null);
+  assert.equal(parseAnalyticsDays('30', true), null);
+  assert.equal(apiContractSchemas.DynamicLinkAnalytics.properties.days.maximum, 90);
+});
+
+test('OpenAPI contract documents the runtime link and analytics routes', () => {
+  assert.equal(openApiDocument.openapi, '3.1.0');
+  assert.ok(openApiDocument.paths['/v1/links']);
+  assert.ok(openApiDocument.paths['/v1/links/{id}/analytics']);
+  assert.ok(openApiDocument.paths['/r/{code}']);
+  assert.ok(openApiDocument.components.securitySchemes.BearerAuth);
+});
