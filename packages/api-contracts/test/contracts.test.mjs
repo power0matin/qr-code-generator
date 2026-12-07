@@ -123,9 +123,19 @@ test('OpenAPI documents runtime method, rate-limit and dependency errors', () =>
 });
 
 test('OpenAPI includes supported HEAD methods and rejected methods', () => {
-  assert.ok(openApiDocument.paths['/health/live'].head);
-  assert.ok(openApiDocument.paths['/health/ready'].head);
-  assert.ok(openApiDocument.paths['/v1/openapi.json'].head);
-  assert.ok(openApiDocument.paths['/r/{code}'].get.responses['405']);
-  assert.ok(openApiDocument.paths['/r/{code}'].head.responses['405']);
+  for (const path of ['/health/live', '/health/ready', '/v1/openapi.json']) {
+    assert.ok(openApiDocument.paths[path].head);
+    assert.ok(openApiDocument.paths[path].get.responses['405']);
+    assert.ok(openApiDocument.paths[path].head.responses['405']);
+  }
+
+  const redirect = openApiDocument.paths['/r/{code}'];
+  assert.ok(redirect.get.responses['405']);
+  assert.ok(redirect.head.responses['405']);
+  for (const method of ['get', 'head']) {
+    const headers = redirect[method].responses['302'].headers;
+    assert.equal(headers['Cache-Control'].schema.const, 'no-store');
+    assert.equal(headers['Referrer-Policy'].schema.const, 'no-referrer');
+    assert.equal(headers['X-Content-Type-Options'].schema.const, 'nosniff');
+  }
 });
