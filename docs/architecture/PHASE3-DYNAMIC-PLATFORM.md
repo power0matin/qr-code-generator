@@ -1,6 +1,6 @@
 # Phase 3 — Dynamic & Developer Platform
 
-**Status:** Architecture and delivery plan. Static QR Studio v0.1.0 and the Phase 3A API/PostgreSQL foundation are shipped. Phase 3B tenant and API-key security is under implementation.
+**Status:** Architecture and delivery plan. Static QR Studio v0.1.0 and the Phase 3A API/PostgreSQL foundation are shipped. Phase 3B tenant and API-key security is under implementation; API-key digests use a required deployment pepper.
 
 Phase 3 adds an optional hosted/self-hosted dynamic-link platform. It must not change the privacy, availability, or deployment requirements of the existing static QR Studio.
 
@@ -82,7 +82,7 @@ The data model should support isolated tenants even if the first self-hosted dep
 
 - Keys are generated from a cryptographically secure random source with at least 256 bits of entropy.
 - Display the full secret once at creation. Never store or return the raw secret again.
-- Store a key identifier/prefix for lookup and a SHA-256 digest of the random secret for verification. Because the secret is high entropy, password-style slow hashing is not required; an optional server-side pepper may be added if operational secret management is available.
+- Store a key identifier/prefix and an HMAC-SHA-256 digest keyed by a stable server-side pepper (`API_KEY_PEPPER`). The key secret already has 256 bits of CSPRNG entropy; the pepper additionally protects against database-only compromise. Pepper rotation invalidates all issued keys and must be treated as coordinated credential rotation.
 - Store scopes, tenant ID, creation time, optional expiry, last-used time, and revocation time.
 - Support key rotation and immediate revocation.
 - Require `Authorization: Bearer <key>`. Never accept API keys in query parameters or URL paths.

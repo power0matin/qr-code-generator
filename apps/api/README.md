@@ -42,8 +42,13 @@ Removing the named volume is destructive. Do not run that operation unless the l
 | DATABASE_URL | Yes | — | PostgreSQL connection URL |
 | HOST | No | 0.0.0.0 | HTTP bind address |
 | PORT | No | 4100 | HTTP bind port |
+| API_KEY_PEPPER | Yes | — | Stable HMAC secret; generate at least 32 random bytes |
 
 Only PostgreSQL URLs are accepted. The current configuration supports a single `sslmode` URL parameter and rejects unknown options. Use an encrypted PostgreSQL connection for remote production databases. Never commit real credentials. The local Compose password is not a production secret-management strategy.
+
+## API key pepper
+
+Generate a stable secret before starting the API, for example `openssl rand -hex 32`, and set it as `API_KEY_PEPPER` in the protected environment file or secret manager. Keep it stable. Changing it invalidates every existing API key and requires reissuing credentials to all clients.
 
 ## Bootstrap the first tenant
 
@@ -55,7 +60,7 @@ docker compose --env-file .env.api -f compose.api.yaml run --rm api node dist/bo
 
 This one-off command runs inside the Compose network, uses the API service's private database URL and does not publish a PostgreSQL host port. For a PostgreSQL instance reachable from the host, the equivalent workspace command is `DATABASE_URL=... pnpm --filter @moduqr/api bootstrap -- "My Workspace"`.
 
-The command creates one active tenant and a 90-day owner API key. The full key is printed once to stdout. Store it immediately in a secret manager or another protected location. The database stores only the SHA-256 digest and public lookup prefix; the original secret cannot be retrieved. Do not paste the token into issue trackers, chat, shell history, CI output or logs.
+The command creates one active tenant and a 90-day owner API key. The full key is printed once to stdout. Store it immediately in a secret manager or another protected location. The database stores only an HMAC-SHA-256 digest keyed by `API_KEY_PEPPER` and the public lookup prefix; the original secret cannot be retrieved. Do not paste the token into issue trackers, chat, shell history, CI output or logs.
 
 Bootstrap is serialized by a PostgreSQL advisory transaction lock and a partial unique index. Running it again fails without creating another owner tenant.
 
@@ -72,7 +77,7 @@ Readiness returns 503 when PostgreSQL is unavailable, authentication fails, `psq
 
 API keys use the format `mqk_live_<prefix>.<secret>`. The prefix is a lookup identifier; the 256-bit random secret is the credential. Each request must send the key in the `Authorization: Bearer` header. Query-string and body-based credentials are not accepted.
 
-The database stores the prefix, SHA-256 secret digest, tenant ID, scopes, created/expiry/last-used/revocation timestamps. It never stores the raw token. Treat `keys:manage` as tenant-administrator privilege: it can issue any supported scope and manage all keys within that tenant. The API prevents revoking or downgrading the last active `keys:manage` key; rotate it to a replacement that retains that scope instead. Authentication performs a constant-time digest comparison, checks tenant status and expiry, and updates last-use metadata at most once per minute.
+The database stores the prefix, HMAC-SHA-256 secret digest, tenant ID, scopes, created/expiry/last-used/revocation timestamps. It never stores the raw token. Treat `keys:manage` as tenant-administrator privilege: it can issue any supported scope and manage all keys within that tenant. The API prevents revoking or downgrading the last active `keys:manage` key; rotate it to a replacement that retains that scope instead. Authentication performs a constant-time HMAC digest comparison, checks tenant status and expiry, and updates last-use metadata at most once per minute.
 
 Supported scopes:
 

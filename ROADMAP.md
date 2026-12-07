@@ -36,7 +36,7 @@ Phase 3A is an optional server foundation only. It does not ship tenant authenti
 The Phase 3B branch adds the security foundation without implementing dynamic links:
 
 - One-time bootstrap command for the initial tenant; no public signup endpoint.
-- High-entropy API key secrets with hash-only persistence and strict Bearer parsing.
+- High-entropy API key secrets with peppered HMAC-SHA-256 persistence and strict Bearer parsing.
 - Explicit scopes, bounded expiry, key listing, atomic rotation and revocation.
 - Tenant-scoped management queries and fixed-window per-key rate limiting.
 - Tenant-scoped idempotency reservations bound to operation and request hash.
@@ -44,7 +44,7 @@ The Phase 3B branch adds the security foundation without implementing dynamic li
 
 The management surface is limited to `/v1/api-keys`. Key creation/rotation secrets are returned once and are never replayed or stored in idempotency metadata. Expired idempotency records are pruned before new reservations for the same tenant.
 
-Acceptance requires frozen install, lint, typecheck, unit tests, production build, PostgreSQL integration, runtime container load, Compose validation, CodeQL and no static web regression. The current implementation is under review in a dedicated branch; it is not yet merged or deployed.
+Acceptance requires frozen install, lint, typecheck, unit tests, production build, PostgreSQL integration, runtime container load, Compose validation, CodeQL and no static web regression. The implementation is under review in PR #20; it remains unmerged and undeployed until the full acceptance gate passes.
 
 ### Phase 3C — Dynamic links and redirects
 

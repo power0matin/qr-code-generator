@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadApiConfig, parseDatabaseUrl } from '../../src/config.js';
 
+const testPepper = 'moduqr-unit-test-pepper-32-bytes-minimum';
+
 describe('database configuration', () => {
   it('parses a PostgreSQL URL without logging or exposing credentials', () => {
     expect(
@@ -36,21 +38,29 @@ describe('database configuration', () => {
     expect(() =>
       loadApiConfig({
         DATABASE_URL: 'postgresql://api_user:secret@db.internal/moduqr',
+        API_KEY_PEPPER: testPepper,
         PORT: '70000',
       }),
     ).toThrow();
+  });
+
+  it('requires a stable API-key pepper', () => {
+    expect(() => loadApiConfig({ DATABASE_URL: 'postgresql://api_user:secret@db.internal/moduqr' })).toThrow(/API_KEY_PEPPER/);
+    expect(() => loadApiConfig({ DATABASE_URL: 'postgresql://api_user:secret@db.internal/moduqr', API_KEY_PEPPER: 'short' })).toThrow(/API_KEY_PEPPER/);
   });
 
   it('uses an explicit, bounded API runtime configuration', () => {
     expect(
       loadApiConfig({
         DATABASE_URL: 'postgresql://api_user:secret@db.internal/moduqr',
+        API_KEY_PEPPER: testPepper,
         PORT: '4400',
         HOST: '127.0.0.1',
       }),
     ).toMatchObject({
       host: '127.0.0.1',
       port: 4400,
+      apiKeyPepper: testPepper,
       databaseEnvironment: {
         PGHOST: 'db.internal',
         PGPORT: '5432',

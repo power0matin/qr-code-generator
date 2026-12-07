@@ -15,6 +15,7 @@ import type { ApiDatabase } from '../../src/database-client.js';
 import type { Server } from 'node:http';
 
 const databaseUrl = process.env['DATABASE_URL'];
+const testApiKeyPepper = 'moduqr-integration-test-pepper-32-bytes-minimum';
 let database: ApiDatabase | undefined;
 let server: Server | undefined;
 let origin = '';
@@ -26,7 +27,7 @@ async function listen(): Promise<void> {
   server = createHealthServer({
     probeDatabase: async () => true,
     handleApiRequest: (request, response, requestId) =>
-      handleApiKeyRequest(database as ApiDatabase, request, response, requestId),
+      handleApiKeyRequest(database as ApiDatabase, request, response, requestId, testApiKeyPepper),
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -90,10 +91,10 @@ describe('Phase 3B tenant API-key security', () => {
   it('enforces tenant isolation, key lifecycle, rate limits and idempotency', async () => {
     if (!database) throw new Error('Integration database is not initialized');
 
-    const bootstrap = await bootstrapTenant(database, 'ModuQR security integration');
+    const bootstrap = await bootstrapTenant(database, 'ModuQR security integration', testApiKeyPepper);
     bootstrapTenantId = bootstrap.tenantId;
     expect(bootstrap.apiKey.token).toMatch(/^mqk_live_/);
-    await expect(bootstrapTenant(database, 'Duplicate bootstrap')).rejects.toThrow(
+    await expect(bootstrapTenant(database, 'Duplicate bootstrap', testApiKeyPepper)).rejects.toThrow(
       'A bootstrap tenant already exists',
     );
 
@@ -109,6 +110,7 @@ describe('Phase 3B tenant API-key security', () => {
       secondaryTenantId,
       ['keys:manage'],
       new Date(Date.now() + 30 * 24 * 60 * 60 * 1_000),
+      testApiKeyPepper,
     );
 
     await listen();

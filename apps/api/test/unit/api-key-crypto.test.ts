@@ -12,19 +12,26 @@ import {
   verifyApiKeySecret,
 } from '../../src/api-key-crypto.js';
 
+const testPepper = 'moduqr-unit-test-pepper-32-bytes-minimum';
+
 describe('API key token security', () => {
-  it('creates unique 256-bit secrets and stores only a SHA-256 digest', () => {
-    const first = createApiKeyMaterial();
-    const second = createApiKeyMaterial();
+  it('creates unique 256-bit secrets and stores only a peppered HMAC-SHA-256 digest', () => {
+    const first = createApiKeyMaterial(testPepper);
+    const second = createApiKeyMaterial(testPepper);
 
     expect(first.token).toMatch(/^mqk_live_[A-Za-z0-9_-]{12}\.[A-Za-z0-9_-]{43}$/);
     expect(first.prefix).toHaveLength(12);
     expect(first.secretHash).toMatch(/^[a-f0-9]{64}$/);
     expect(first.token).not.toContain(first.secretHash);
     expect(first.token).not.toBe(second.token);
-    expect(verifyApiKeySecret(parseApiKeyToken(first.token)!.secret, first.secretHash)).toBe(true);
-    expect(verifyApiKeySecret('wrong-secret', first.secretHash)).toBe(false);
-    expect(hashApiKeySecret('same-secret')).toBe(hashApiKeySecret('same-secret'));
+    expect(verifyApiKeySecret(parseApiKeyToken(first.token)!.secret, first.secretHash, testPepper)).toBe(true);
+    expect(verifyApiKeySecret('wrong-secret', first.secretHash, testPepper)).toBe(false);
+    expect(hashApiKeySecret('same-secret', testPepper)).toBe(hashApiKeySecret('same-secret', testPepper));
+  });
+
+  it('rejects weak peppers', () => {
+    expect(() => createApiKeyMaterial('short')).toThrow();
+    expect(() => hashApiKeySecret('secret', 'short')).toThrow();
   });
 
   it('rejects malformed tokens and non-canonical base64url values', () => {
@@ -32,11 +39,11 @@ describe('API key token security', () => {
     expect(parseApiKeyToken('mqk_live_short.short')).toBeNull();
     expect(parseApiKeyToken('mqk_live_!!!!!!!!!!!!.' + 'A'.repeat(43))).toBeNull();
     expect(parseApiKeyToken('mqk_live_' + 'A'.repeat(12) + '.' + 'A'.repeat(42) + 'B')).toBeNull();
-    expect(verifyApiKeySecret('secret', 'not-a-hash')).toBe(false);
+    expect(verifyApiKeySecret('secret', 'not-a-hash', testPepper)).toBe(false);
   });
 
   it('accepts only a single strict Bearer authorization value', () => {
-    const token = createApiKeyMaterial().token;
+    const token = createApiKeyMaterial(testPepper).token;
     expect(parseBearerAuthorization('Bearer ' + token)?.prefix).toBe(parseApiKeyToken(token)?.prefix);
     expect(parseBearerAuthorization('bearer ' + token)?.prefix).toBe(parseApiKeyToken(token)?.prefix);
     expect(parseBearerAuthorization('Bearer  ' + token)).toBeNull();
