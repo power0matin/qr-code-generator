@@ -148,7 +148,7 @@ describe('Phase 3B tenant API-key security', () => {
       token: bootstrap.apiKey.token,
     });
     expect(lastOwnerRevoke.status).toBe(409);
-    expect((await responseJson(lastOwnerRevoke)).error).toMatchObject({ code: 'last_managing_key' });
+    expect((await responseJson(lastOwnerRevoke))['error']).toMatchObject({ code: 'last_managing_key' });
 
     const lastOwnerDowngrade = await apiRequest('/v1/api-keys/' + bootstrap.apiKey.id + '/rotate', {
       method: 'POST',
