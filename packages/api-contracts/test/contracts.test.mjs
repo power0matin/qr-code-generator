@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   apiContractSchemas,
+  isValidIsoDateTime,
   openApiDocument,
   parseAnalyticsDays,
   parseCreateDynamicLinkRequest,
@@ -44,6 +45,14 @@ test('update link contract accepts only explicit non-empty fields', () => {
   assert.equal(parseUpdateDynamicLinkRequest({ expiresAt: 'not-a-date' }), null);
 });
 
+test('shared ISO date-time validator rejects impossible calendar and clock values', () => {
+  assert.equal(isValidIsoDateTime('2024-02-29T12:00:00Z'), true);
+  assert.equal(isValidIsoDateTime('2026-02-29T12:00:00Z'), false);
+  assert.equal(isValidIsoDateTime('2026-02-31T12:00:00Z'), false);
+  assert.equal(isValidIsoDateTime('2026-01-01T24:00:00Z'), false);
+  assert.equal(isValidIsoDateTime('2026-01-01T12:00:00+25:00'), false);
+});
+
 test('analytics range is shared by runtime validation and OpenAPI', () => {
   assert.equal(parseAnalyticsDays(null), 30);
   assert.equal(parseAnalyticsDays('90'), 90);
@@ -66,5 +75,9 @@ test('OpenAPI contract documents the runtime link and analytics routes', () => {
   assert.equal(
     openApiDocument.paths['/v1/links'].post.responses['201'].content['application/json'].schema.$ref,
     '#/components/schemas/DynamicLinkResponse',
+  );
+  assert.equal(
+    openApiDocument.paths['/v1/api-keys/{id}/rotate'].post.requestBody.required,
+    true,
   );
 });
