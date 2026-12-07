@@ -372,12 +372,7 @@ describe('Phase 3B tenant API-key security', () => {
       CREATE OR REPLACE FUNCTION moduqr.integration_delay_dynamic_link_insert()
       RETURNS trigger
       LANGUAGE plpgsql
-      AS $
-      BEGIN
-        PERFORM pg_sleep(0.2);
-        RETURN NEW;
-      END;
-      $
+      AS 'BEGIN PERFORM pg_sleep(0.2); RETURN NEW; END;'
     `);
     await database.unsafe(
       'CREATE TRIGGER moduqr_integration_delay_dynamic_link_insert ' +
@@ -423,11 +418,7 @@ describe('Phase 3B tenant API-key security', () => {
       CREATE OR REPLACE FUNCTION moduqr.integration_fail_dynamic_link_insert()
       RETURNS trigger
       LANGUAGE plpgsql
-      AS $
-      BEGIN
-        RAISE EXCEPTION 'intentional integration failure';
-      END;
-      $
+      AS 'BEGIN RAISE EXCEPTION ''intentional integration failure''; END;'
     `);
     await database.unsafe(
       'CREATE TRIGGER moduqr_integration_fail_dynamic_link_insert ' +
