@@ -93,3 +93,39 @@ test('OpenAPI contract documents the runtime link and analytics routes', () => {
   assert.ok(openApiDocument.paths['/v1/links'].post.responses['415']);
   assert.ok(openApiDocument.paths['/v1/links'].post.responses['503']);
 });
+
+test('OpenAPI documents runtime method, rate-limit and dependency errors', () => {
+  const protectedOperations = [
+    ['/v1/links', 'get'],
+    ['/v1/links', 'post'],
+    ['/v1/links/{id}', 'get'],
+    ['/v1/links/{id}', 'patch'],
+    ['/v1/links/{id}', 'delete'],
+    ['/v1/links/{id}/analytics', 'get'],
+    ['/v1/api-keys', 'get'],
+    ['/v1/api-keys', 'post'],
+    ['/v1/api-keys/{id}', 'delete'],
+    ['/v1/api-keys/{id}/rotate', 'post'],
+  ];
+
+  for (const [path, method] of protectedOperations) {
+    const operation = openApiDocument.paths[path][method];
+    assert.ok(operation.responses['405'], `${method.toUpperCase()} ${path} documents 405`);
+    assert.ok(operation.responses['429'], `${method.toUpperCase()} ${path} documents 429`);
+    assert.ok(operation.responses['503'], `${method.toUpperCase()} ${path} documents 503`);
+    assert.ok(operation.responses['405'].headers.Allow);
+    assert.ok(operation.responses['429'].headers['Retry-After']);
+    assert.equal(
+      operation.responses['503'].content['application/json'].schema.$ref,
+      '#/components/schemas/ApiError',
+    );
+  }
+});
+
+test('OpenAPI includes supported HEAD methods and rejected methods', () => {
+  assert.ok(openApiDocument.paths['/health/live'].head);
+  assert.ok(openApiDocument.paths['/health/ready'].head);
+  assert.ok(openApiDocument.paths['/v1/openapi.json'].head);
+  assert.ok(openApiDocument.paths['/r/{code}'].get.responses['405']);
+  assert.ok(openApiDocument.paths['/r/{code}'].head.responses['405']);
+});
