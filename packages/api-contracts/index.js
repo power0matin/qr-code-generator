@@ -16,6 +16,19 @@ function printable(value, maximumLength) {
     !/[\u0000-\u001f\u007f]/.test(value);
 }
 
+function httpDestination(value) {
+  if (!printable(value, 2048) || value.trim() !== value) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'http:' || url.protocol === 'https:') &&
+      url.hostname.length > 0 &&
+      url.username.length === 0 &&
+      url.password.length === 0;
+  } catch {
+    return false;
+  }
+}
+
 function dateTime(value) {
   return typeof value === 'string' &&
     value.length <= 40 &&
@@ -25,7 +38,7 @@ function dateTime(value) {
 
 export function parseCreateDynamicLinkRequest(value) {
   if (!isRecord(value) || !hasOnlyFields(value, createFields)) return null;
-  if (!printable(value.destinationUrl, 2048) || value.destinationUrl.trim() !== value.destinationUrl) return null;
+  if (!httpDestination(value.destinationUrl)) return null;
   if (Object.hasOwn(value, 'label') && value.label !== null &&
       (typeof value.label !== 'string' || value.label.length > 120 || /[\u0000-\u001f\u007f]/.test(value.label))) return null;
   if (Object.hasOwn(value, 'expiresAt') && value.expiresAt !== null && !dateTime(value.expiresAt)) return null;
@@ -39,7 +52,7 @@ export function parseCreateDynamicLinkRequest(value) {
 export function parseUpdateDynamicLinkRequest(value) {
   if (!isRecord(value) || Object.keys(value).length === 0 || !hasOnlyFields(value, updateFields)) return null;
   if (Object.hasOwn(value, 'destinationUrl') &&
-      (!printable(value.destinationUrl, 2048) || value.destinationUrl.trim() !== value.destinationUrl)) return null;
+      !httpDestination(value.destinationUrl)) return null;
   if (Object.hasOwn(value, 'label') && value.label !== null &&
       (typeof value.label !== 'string' || value.label.length > 120 || /[\u0000-\u001f\u007f]/.test(value.label))) return null;
   if (Object.hasOwn(value, 'expiresAt') && value.expiresAt !== null && !dateTime(value.expiresAt)) return null;
@@ -61,7 +74,7 @@ export const apiContractSchemas = {
     additionalProperties: false,
     required: ['destinationUrl'],
     properties: {
-      destinationUrl: { type: 'string', format: 'uri', minLength: 1, maxLength: 2048 },
+      destinationUrl: { type: 'string', format: 'uri', pattern: '^https?://', minLength: 1, maxLength: 2048 },
       label: { type: ['string', 'null'], maxLength: 120 },
       expiresAt: { type: ['string', 'null'], format: 'date-time' },
     },
@@ -71,7 +84,7 @@ export const apiContractSchemas = {
     additionalProperties: false,
     minProperties: 1,
     properties: {
-      destinationUrl: { type: 'string', format: 'uri', minLength: 1, maxLength: 2048 },
+      destinationUrl: { type: 'string', format: 'uri', pattern: '^https?://', minLength: 1, maxLength: 2048 },
       label: { type: ['string', 'null'], maxLength: 120 },
       expiresAt: { type: ['string', 'null'], format: 'date-time' },
       status: { type: 'string', enum: ['active', 'disabled'] },
