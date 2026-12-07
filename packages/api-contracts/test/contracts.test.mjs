@@ -110,10 +110,12 @@ test('OpenAPI documents runtime method, rate-limit and dependency errors', () =>
 
   for (const [path, method] of protectedOperations) {
     const operation = openApiDocument.paths[path][method];
-    assert.ok(operation.responses['405'], `${method.toUpperCase()} ${path} documents 405`);
+    const pathDescription = openApiDocument.paths[path].description;
+    assert.match(pathDescription, /405/);
+    assert.match(pathDescription, /Allow/);
+    assert.equal(operation.responses['405'], undefined, '405 belongs to unsupported path methods, not this allowed operation');
     assert.ok(operation.responses['429'], `${method.toUpperCase()} ${path} documents 429`);
     assert.ok(operation.responses['503'], `${method.toUpperCase()} ${path} documents 503`);
-    assert.ok(operation.responses['405'].headers.Allow);
     assert.ok(operation.responses['429'].headers['Retry-After']);
     assert.equal(
       operation.responses['503'].content['application/json'].schema.$ref,
@@ -122,16 +124,18 @@ test('OpenAPI documents runtime method, rate-limit and dependency errors', () =>
   }
 });
 
-test('OpenAPI includes supported HEAD methods and rejected methods', () => {
+test('OpenAPI includes supported HEAD methods and path-level method constraints', () => {
   for (const path of ['/health/live', '/health/ready', '/v1/openapi.json']) {
     assert.ok(openApiDocument.paths[path].head);
-    assert.ok(openApiDocument.paths[path].get.responses['405']);
-    assert.ok(openApiDocument.paths[path].head.responses['405']);
+    assert.match(openApiDocument.paths[path].description, /405/);
+    assert.match(openApiDocument.paths[path].description, /Allow/);
   }
 
   const redirect = openApiDocument.paths['/r/{code}'];
-  assert.ok(redirect.get.responses['405']);
-  assert.ok(redirect.head.responses['405']);
+  assert.match(redirect.description, /GET and HEAD/);
+  assert.match(redirect.description, /405/);
+  assert.equal(redirect.get.responses['405'], undefined);
+  assert.equal(redirect.head.responses['405'], undefined);
   for (const method of ['get', 'head']) {
     const headers = redirect[method].responses['302'].headers;
     assert.equal(headers['Cache-Control'].schema.const, 'no-store');
