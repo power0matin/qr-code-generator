@@ -402,22 +402,28 @@ describe('Phase 3B tenant API-key security', () => {
     expect(updatedRedirect.status).toBe(302);
     expect(updatedRedirect.headers.get('location')).toBe('https://example.net/updated');
 
-    const analyticsResponse = await apiRequest('/v1/links/' + createdLink.id + '/analytics?days=30', {
-      token: rotated.token,
-    });
-    expect(analyticsResponse.status).toBe(200);
-    const analyticsBody = await responseJson(analyticsResponse);
-    const analytics = analyticsBody['data'] as {
+    let analytics: {
       linkId: string;
       days: number;
       totalRequests: string;
       daily: Array<{ day: string; requestCount: string }>;
-    };
-    expect(analytics.linkId).toBe(createdLink.id);
-    expect(analytics.days).toBe(30);
-    expect(analytics.totalRequests).toBe('2');
-    expect(analytics.daily).toHaveLength(30);
-    expect(analytics.daily.at(-1)?.requestCount).toBe('2');
+    } | undefined;
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const analyticsResponse = await apiRequest('/v1/links/' + createdLink.id + '/analytics?days=30', {
+        token: rotated.token,
+      });
+      expect(analyticsResponse.status).toBe(200);
+      const analyticsBody = await responseJson(analyticsResponse);
+      analytics = analyticsBody['data'] as typeof analytics;
+      if (analytics?.totalRequests === '2') break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(analytics).toBeDefined();
+    expect(analytics?.linkId).toBe(createdLink.id);
+    expect(analytics?.days).toBe(30);
+    expect(analytics?.totalRequests).toBe('2');
+    expect(analytics?.daily).toHaveLength(30);
+    expect(analytics?.daily.at(-1)?.requestCount).toBe('2');
 
     const invalidAnalyticsRange = await apiRequest('/v1/links/' + createdLink.id + '/analytics?days=0', {
       token: rotated.token,

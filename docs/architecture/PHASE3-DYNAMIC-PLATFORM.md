@@ -160,7 +160,7 @@ All management endpoints are versioned under `/v1`. Responses use a consistent J
 Public redirect route:
 
 - `GET /r/{code}` resolves an active, unexpired link and returns a 302 redirect.
-- `HEAD /r/{code}` returns the same status and headers without recording a click unless a later contract explicitly defines otherwise.
+- `HEAD /r/{code}` returns the same status and headers without incrementing analytics.
 - Redirect responses use `Cache-Control: no-store` initially. Any caching policy must be deliberate because destination updates and revocation must take effect predictably.
 - Do not accept a client-supplied `url`, `next`, or `redirect` parameter on the redirect route.
 
@@ -229,13 +229,13 @@ Do not store bearer secrets or full unbounded response bodies in this table.
 
 ### `link_clicks_daily`
 
-- `tenant_id`, `link_id`, `day` composite primary key
-- `click_count` non-negative integer/bigint
+- `tenant_id`, `link_id`, `day` composite primary key and composite foreign key to the tenant-owned link
+- `click_count` non-negative bigint
 - `updated_at`
 
-Use atomic upserts to increment counts. Store no raw IP address, full user-agent, fingerprint, or per-click identifier in the first release. Analytics initially expose total clicks and daily counts only. Country, referrer, device category, and similar breakdowns require a separate privacy review and must not be inferred without a trustworthy data source.
+Use atomic upserts for successful GET redirect requests only. HEAD requests are not counted. Store no raw IP address, User-Agent, referrer, fingerprint, or per-request identifier. The API/UI expose daily totals labelled as redirect requests; they are not guaranteed human scans. No country/device/referrer breakdowns are part of the initial contract.
 
-Retention policy for aggregate analytics must be documented. Link deletion and tenant deletion must define whether aggregate counts are removed or retained in anonymized form before implementation.
+Keep the most recent 90 days. A separately scheduled CLI command deletes older aggregates in bounded batches. Deleting a dynamic link cascades its aggregates; disabling a link preserves its history.
 
 ## 7. Privacy and security controls
 
@@ -255,7 +255,7 @@ Rate-limiting storage and multi-instance coordination must be decided before hor
 
 ## 8. Analytics behavior
 
-A redirect should remain fast and should not wait for a multi-step analytics pipeline. The first implementation may increment a daily aggregate in a bounded database operation after the link is resolved. If analytics write failure occurs, the redirect must still complete; failures are logged with a request ID and counted operationally without exposing destination data.
+A redirect remains independent of analytics availability. After resolving an active link, a GET starts a single atomic daily upsert without awaiting it; HEAD does not record an event. If the write fails, the redirect still completes and only a safe request-ID warning is logged. The aggregate contains tenant, link, UTC day and count only.
 
 Do not claim exact real-human scans. The metric is a count of redirect requests, which may include previews, bots, and automated scanners. Label it accordingly in the UI and API.
 
@@ -315,9 +315,10 @@ Environment variables should be documented in a dedicated server example file. N
 
 - Record aggregate daily redirect counts without storing raw per-click identifiers.
 - Expose analytics API and minimal charts.
-- Define deletion/retention behavior and label counts as redirect requests, not guaranteed human scans.
+- Retain 90 days and prune older data through an externally scheduled bounded CLI command.
+- Label metrics as redirect requests, not guaranteed human scans.
 
-**Acceptance:** analytics aggregation correctness, write failure does not break redirects, no raw IP/user-agent persistence, tenant isolation, and retention tests.
+**Acceptance:** analytics aggregation correctness, HEAD exclusion, write failure does not break redirects, no raw IP/User-Agent persistence, tenant isolation, cascading deletion and retention tests.
 
 ### Phase 3E — Developer platform
 

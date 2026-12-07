@@ -46,13 +46,28 @@ The management surface is limited to `/v1/api-keys`. Key creation/rotation secre
 
 Acceptance requires frozen install, lint, typecheck, unit tests, production build, PostgreSQL integration, runtime container load, Compose validation, CodeQL and no static web regression. The implementation is under review in PR #20; it remains unmerged and undeployed until the full acceptance gate passes.
 
-### Phase 3C — Dynamic links and redirects
+### Phase 3C — Dynamic links and redirects — Implementation in progress
 
-Create/list/read/update/disable operations, opaque public codes, destination validation, temporary redirects, and the first minimal management UI.
+The `phase3/3c-dynamic-links` branch implements:
 
-### Phase 3D — Privacy-respecting analytics
+- Tenant-scoped create/list/read/update/disable routes with cursor pagination.
+- Opaque 128-bit public codes with database-enforced uniqueness.
+- HTTP(S)-only destination validation, local/private literal-IP rejection and no server-side URL fetching.
+- Public temporary 302 redirects with no-store semantics; HEAD does not count as a redirect request.
+- A noindex web dashboard whose API key is held in page memory only.
+- An explicit CORS origin allowlist for cross-origin dashboard access.
 
-Daily aggregate redirect-request counts, tenant-scoped analytics APIs, retention/deletion policy and minimal charts. Counts must not be described as guaranteed human scans.
+Acceptance still requires the complete CI and CodeQL gates, PostgreSQL integration, browser E2E, responsive/accessibility QA and operational review. The branch is not merged or deployed.
+
+### Phase 3D — Privacy-respecting analytics — Implementation in progress
+
+- Atomic daily tenant/link aggregates for successful GET redirect requests only.
+- Tenant-scoped `analytics:read` endpoint and a minimal 30-day dashboard chart.
+- No raw IP, User-Agent, referrer, fingerprint or per-request identifier is persisted.
+- HEAD requests do not count. Metrics are labelled redirect requests, not guaranteed human scans.
+- 90-day retention via a bounded, manually scheduled CLI task; link deletion cascades its aggregates.
+
+Acceptance requires aggregation correctness, write-failure resilience, retention tests, tenant isolation, and privacy/security review.
 
 ### Phase 3E — Developer platform
 

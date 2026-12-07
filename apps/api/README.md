@@ -2,7 +2,7 @@
 
 The API is an optional server-side platform. Static QR generation, scanning, local projects, exports and the PWA remain independent of this service.
 
-Phase 3A supplied the Node.js health API and checksum-protected PostgreSQL migrations. Phase 3B adds tenant bootstrap, API-key authentication and lifecycle management. Dynamic links, public redirects, analytics and the management UI are not implemented by these phases.
+Phase 3A supplied the Node.js health API and checksum-protected PostgreSQL migrations. Phase 3B adds tenant bootstrap and scoped API-key lifecycle management. The Phase 3C work branch adds tenant-owned dynamic links, public 302 redirects and a noindex management dashboard. Phase 3D adds privacy-preserving daily redirect-request aggregates. These later phases remain unreleased until their full acceptance gates pass.
 
 ## Runtime
 
@@ -43,6 +43,8 @@ Removing the named volume is destructive. Do not run that operation unless the l
 | HOST | No | 0.0.0.0 | HTTP bind address |
 | PORT | No | 4100 | HTTP bind port |
 | API_KEY_PEPPER | Yes | — | Stable HMAC secret; generate at least 32 random bytes |
+| PUBLIC_REDIRECT_ORIGIN | For dynamic links | — | Public HTTP(S) origin used to build stable redirect URLs |
+| API_CORS_ORIGINS | No | empty | Exact comma-separated HTTPS origins allowed to call the API from a browser; localhost HTTP is allowed for development |
 
 Only PostgreSQL URLs are accepted. The current configuration supports a single `sslmode` URL parameter and rejects unknown options. Use an encrypted PostgreSQL connection for remote production databases. Never commit real credentials. The local Compose password is not a production secret-management strategy.
 
@@ -103,6 +105,35 @@ Every authenticated key is limited to 60 requests per fixed one-minute window. T
 Tenant IDs are taken only from the authenticated key record, never from request bodies or query parameters. List, rotate and revoke queries always include that tenant ID. Cross-tenant access is treated as not found.
 
 The generic idempotency store is tenant-scoped and binds each idempotency key to a SHA-256 request hash and operation. Reusing a key with a different operation or body is a conflict. API-key create/rotate calls explicitly reject `Idempotency-Key`: returning a previous one-time secret would require storing or replaying the secret, which is prohibited by the hash-only storage policy.
+
+## Dynamic links and redirects (Phase 3C)
+
+The Phase 3C branch adds tenant-scoped management routes:
+
+| Method | Path | Scope | Purpose |
+| --- | --- | --- | --- |
+| POST | /v1/links | links:write | Create a dynamic link |
+| GET | /v1/links | links:read | Cursor-paginated tenant link list |
+| GET | /v1/links/{id} | links:read | Read a tenant-owned link |
+| PATCH | /v1/links/{id} | links:write | Update destination, label, expiry or status |
+| DELETE | /v1/links/{id} | links:delete | Disable a tenant-owned link |
+| GET | /v1/links/{id}/analytics | analytics:read | Read aggregate redirect-request counts |
+
+A public `GET /r/{code}` resolves an active, unexpired code and sends a temporary 302 with `Cache-Control: no-store`. `HEAD` returns the redirect headers without adding to analytics. Only absolute HTTP(S) destinations are accepted; userinfo, control characters, local hostnames and non-public literal IPs are rejected. The service never fetches a destination URL. DNS names that later resolve to private addresses are not resolved or blocked by this validator.
+
+The management dashboard at `/dynamic-qr-code` remains noindex and is an optional client for a separately configured API. Its API key is held in page memory only. For a cross-origin deployment, set `API_CORS_ORIGINS` to the exact HTTPS web-app origin. Never use a wildcard origin.
+
+## Privacy-preserving analytics (Phase 3D)
+
+Only successful public `GET` redirect requests increment a tenant/link/day counter. `HEAD` requests do not count. The API stores no raw IP, User-Agent, referrer, fingerprint or per-request identifier. Analytics are labelled as **redirect requests**, not guaranteed human scans. The default UI range is 30 days; the API accepts 1–90 days.
+
+Aggregate rows older than 90 days are removed by a separately scheduled task. Run it daily from an external scheduler:
+
+~~~bash
+docker compose --env-file .env.api -f compose.api.yaml run --rm api node dist/prune-analytics.js
+~~~
+
+The retention command deletes in bounded batches. It does not run as an always-on worker. Removing a dynamic link cascades its aggregate rows; disabling a link preserves its historical totals.
 
 ## Migrations
 
