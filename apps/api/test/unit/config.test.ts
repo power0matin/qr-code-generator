@@ -54,6 +54,10 @@ describe('database configuration', () => {
     expect(parsePublicRedirectOrigin('')).toBeNull();
     expect(parsePublicRedirectOrigin('https://links.example.com')).toBe('https://links.example.com');
     expect(parsePublicRedirectOrigin('http://127.0.0.1:4100/')).toBe('http://127.0.0.1:4100');
+    expect(parsePublicRedirectOrigin('http://localhost:4100')).toBe('http://localhost:4100');
+    expect(parsePublicRedirectOrigin('http://[::1]:4100')).toBe('http://[::1]:4100');
+    expect(() => parsePublicRedirectOrigin('http://links.example.com')).toThrow(/HTTPS/);
+    expect(() => parsePublicRedirectOrigin('http://192.168.1.20:4100')).toThrow(/HTTPS/);
     expect(() => parsePublicRedirectOrigin('javascript:alert(1)')).toThrow();
     expect(() => parsePublicRedirectOrigin('https://user:pass@links.example.com')).toThrow();
     expect(() => parsePublicRedirectOrigin('https://links.example.com/base')).toThrow();
