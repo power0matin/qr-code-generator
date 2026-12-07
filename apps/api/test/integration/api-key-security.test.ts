@@ -366,6 +366,100 @@ describe('Phase 3B tenant API-key security', () => {
     expect(replayLink.status).toBe(201);
     expect((await responseJson(replayLink))['replayed']).toBe(true);
 
+    const concurrentIdempotencyKey = 'concurrent-' + randomUUID();
+    const concurrentDestination = 'https://example.net/concurrent';
+    await database.unsafe(`
+      CREATE OR REPLACE FUNCTION moduqr.integration_delay_dynamic_link_insert()
+      RETURNS trigger
+      LANGUAGE plpgsql
+      AS $
+      BEGIN
+        PERFORM pg_sleep(0.2);
+        RETURN NEW;
+      END;
+      $
+    `);
+    await database.unsafe(
+      'CREATE TRIGGER moduqr_integration_delay_dynamic_link_insert ' +
+      'BEFORE INSERT ON moduqr.dynamic_links FOR EACH ROW ' +
+      'EXECUTE FUNCTION moduqr.integration_delay_dynamic_link_insert()',
+    );
+    try {
+      const concurrentResponses = await Promise.all([
+        apiRequest('/v1/links', {
+          method: 'POST',
+          token: rotated.token,
+          headers: { 'idempotency-key': concurrentIdempotencyKey },
+          body: { destinationUrl: concurrentDestination, label: 'Concurrent create' },
+        }),
+        apiRequest('/v1/links', {
+          method: 'POST',
+          token: rotated.token,
+          headers: { 'idempotency-key': concurrentIdempotencyKey },
+          body: { destinationUrl: concurrentDestination, label: 'Concurrent create' },
+        }),
+      ]);
+      expect(concurrentResponses.map((response) => response.status)).toEqual([201, 201]);
+      const concurrentPayloads = await Promise.all(concurrentResponses.map(responseJson));
+      const concurrentLinks = concurrentPayloads.map((payload) =>
+        payload['data'] as { id: string; code: string },
+      );
+      expect(concurrentLinks[0]?.id).toBe(concurrentLinks[1]?.id);
+      expect(concurrentPayloads.filter((payload) => payload['replayed'] === true)).toHaveLength(1);
+      const concurrentLinkRows = await database.unsafe(
+        'SELECT count(*)::text AS count FROM moduqr.dynamic_links ' +
+        'WHERE tenant_id = $1::uuid AND destination_url = $2',
+        [bootstrapTenantId, concurrentDestination],
+      ) as Array<{ count: string }>;
+      expect(concurrentLinkRows[0]?.count).toBe('1');
+    } finally {
+      await database.unsafe('DROP TRIGGER IF EXISTS moduqr_integration_delay_dynamic_link_insert ON moduqr.dynamic_links');
+      await database.unsafe('DROP FUNCTION IF EXISTS moduqr.integration_delay_dynamic_link_insert()');
+    }
+
+    const rollbackIdempotencyKey = 'rollback-' + randomUUID();
+    const rollbackDestination = 'https://example.net/transaction-rollback';
+    await database.unsafe(`
+      CREATE OR REPLACE FUNCTION moduqr.integration_fail_dynamic_link_insert()
+      RETURNS trigger
+      LANGUAGE plpgsql
+      AS $
+      BEGIN
+        RAISE EXCEPTION 'intentional integration failure';
+      END;
+      $
+    `);
+    await database.unsafe(
+      'CREATE TRIGGER moduqr_integration_fail_dynamic_link_insert ' +
+      'BEFORE INSERT ON moduqr.dynamic_links FOR EACH ROW ' +
+      'EXECUTE FUNCTION moduqr.integration_fail_dynamic_link_insert()',
+    );
+    try {
+      const failedCreate = await apiRequest('/v1/links', {
+        method: 'POST',
+        token: rotated.token,
+        headers: { 'idempotency-key': rollbackIdempotencyKey },
+        body: { destinationUrl: rollbackDestination },
+      });
+      expect(failedCreate.status).toBe(503);
+      const rolledBackRecords = await database.unsafe(
+        'SELECT count(*)::text AS count FROM moduqr.idempotency_records ' +
+        'WHERE tenant_id = $1::uuid AND idempotency_key = $2',
+        [bootstrapTenantId, rollbackIdempotencyKey],
+      ) as Array<{ count: string }>;
+      expect(rolledBackRecords[0]?.count).toBe('0');
+    } finally {
+      await database.unsafe('DROP TRIGGER IF EXISTS moduqr_integration_fail_dynamic_link_insert ON moduqr.dynamic_links');
+      await database.unsafe('DROP FUNCTION IF EXISTS moduqr.integration_fail_dynamic_link_insert()');
+    }
+    const retryAfterRollback = await apiRequest('/v1/links', {
+      method: 'POST',
+      token: rotated.token,
+      headers: { 'idempotency-key': rollbackIdempotencyKey },
+      body: { destinationUrl: rollbackDestination },
+    });
+    expect(retryAfterRollback.status).toBe(201);
+
     const conflictingLinkReplay = await apiRequest('/v1/links', {
       method: 'POST',
       token: rotated.token,
