@@ -178,8 +178,6 @@ export function DynamicLinksDashboard() {
       setError('The API key format is invalid.');
       return;
     }
-    setConnectedOrigin(origin);
-    setApiKey(token);
     setLinks([]);
     setNextCursor(null);
     setSelectedId(null);
@@ -194,13 +192,13 @@ export function DynamicLinksDashboard() {
       const payload = await response.json() as ApiEnvelope<LinksPage>;
       if (!response.ok) throw new Error(readApiError(payload, 'The API connection failed.'));
       if (!payload.data || !Array.isArray(payload.data.items)) throw new Error('The API returned an invalid links page.');
+      setConnectedOrigin(origin);
+      setApiKey(token);
       setLinks(payload.data.items);
       setNextCursor(payload.data.nextCursor);
       setSelectedId(payload.data.items[0]?.id ?? null);
       setMessage('Connected. The API key remains in memory only.');
     } catch (reason) {
-      setConnectedOrigin(null);
-      setApiKey('');
       setError(reason instanceof Error ? reason.message : 'The API connection failed.');
     } finally {
       setLoading(false);
