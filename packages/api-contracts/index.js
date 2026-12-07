@@ -11,8 +11,16 @@ function hasOnlyFields(value, allowed) {
 
 function printable(value, maximumLength) {
   return typeof value === 'string' &&
+    value.length > 0 &&
     value.length <= maximumLength &&
     !/[\u0000-\u001f\u007f]/.test(value);
+}
+
+function dateTime(value) {
+  return typeof value === 'string' &&
+    value.length <= 40 &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+    Number.isFinite(new Date(value).getTime());
 }
 
 export function parseCreateDynamicLinkRequest(value) {
