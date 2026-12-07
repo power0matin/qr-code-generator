@@ -24,7 +24,7 @@ export function startServer(): void {
   const server = createHealthServer({
     probeDatabase: createDatabaseProbe(config.databaseEnvironment),
     handleApiRequest: (request, response, requestId) =>
-      handleApiKeyRequest(database, request, response, requestId),
+      handleApiKeyRequest(database, request, response, requestId, config.apiKeyPepper),
   });
 
   server.once('error', () => {

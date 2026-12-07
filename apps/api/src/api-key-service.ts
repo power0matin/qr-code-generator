@@ -48,6 +48,7 @@ function toMetadata(row: KeyRow): ApiKeyMetadata {
 export async function bootstrapTenant(
   database: ApiDatabase,
   tenantName: string,
+  pepper: string,
 ): Promise<{ tenantId: string; tenantName: string; apiKey: IssuedApiKey }> {
   const normalizedName = tenantName.trim();
   const hasControlCharacter = [...normalizedName].some((character) => {
@@ -72,7 +73,7 @@ export async function bootstrapTenant(
       [tenantId, normalizedName],
     ) as Array<{ id: string; name: string }>;
 
-    const material = createApiKeyMaterial();
+    const material = createApiKeyMaterial(pepper);
     const keyId = randomUUID();
     const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1_000);
     const keys = await transaction.unsafe(
@@ -100,8 +101,9 @@ export async function createTenantApiKey(
   tenantId: string,
   scopes: readonly ApiKeyScope[],
   expiresAt: Date | null,
+  pepper: string,
 ): Promise<IssuedApiKey> {
-  const material = createApiKeyMaterial();
+  const material = createApiKeyMaterial(pepper);
   const keyId = randomUUID();
 
   return database.begin(async (transaction) => {
@@ -196,8 +198,9 @@ export async function rotateTenantApiKey(
   keyId: string,
   replacementScopes: readonly ApiKeyScope[] | undefined,
   replacementExpiry: Date | null,
+  pepper: string,
 ): Promise<IssuedApiKey | null> {
-  const material = createApiKeyMaterial();
+  const material = createApiKeyMaterial(pepper);
   const newKeyId = randomUUID();
 
   return database.begin(async (transaction) => {

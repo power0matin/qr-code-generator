@@ -30,6 +30,7 @@ function timestamp(value: Date | string | null): number | null {
 export async function authenticateApiKey(
   database: ApiDatabase,
   headers: IncomingHttpHeaders,
+  pepper: string,
   now = new Date(),
 ): Promise<AuthenticatedApiKey | null> {
   const parsed = parseBearerAuthorization(headers.authorization);
@@ -46,7 +47,7 @@ export async function authenticateApiKey(
   ) as ApiKeyAuthRow[];
 
   const record = rows[0];
-  const secretMatches = verifyApiKeySecret(parsed.secret, record?.secretHash ?? '');
+  const secretMatches = verifyApiKeySecret(parsed.secret, record?.secretHash ?? '', pepper);
   if (!record || !secretMatches) return null;
   if (record.tenantStatus !== 'active' || record.revokedAt !== null) return null;
 

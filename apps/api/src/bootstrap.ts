@@ -21,7 +21,7 @@ async function main(): Promise<void> {
 
   const database = createApiDatabase(config.databaseUrl);
   try {
-    const result = await bootstrapTenant(database, tenantName);
+    const result = await bootstrapTenant(database, tenantName, config.apiKeyPepper);
     process.stdout.write('Bootstrap tenant created.\n');
     process.stdout.write('Tenant ID: ' + result.tenantId + '\n');
     process.stdout.write('Tenant name: ' + result.tenantName + '\n');

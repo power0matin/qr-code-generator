@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 export const API_KEY_SCOPES = [
   'links:read',
@@ -24,18 +24,26 @@ export interface ParsedApiKey {
 const scopeSet = new Set<string>(API_KEY_SCOPES);
 const tokenPattern = /^mqk_live_([A-Za-z0-9_-]{12})\.([A-Za-z0-9_-]{43})$/;
 
-export function createApiKeyMaterial(): ApiKeyMaterial {
+function assertApiKeyPepper(pepper: string): void {
+  if (typeof pepper !== 'string' || Buffer.byteLength(pepper, 'utf8') < 32) {
+    throw new Error('API key pepper must contain at least 32 bytes');
+  }
+}
+
+export function createApiKeyMaterial(pepper: string): ApiKeyMaterial {
+  assertApiKeyPepper(pepper);
   const prefix = randomBytes(9).toString('base64url');
   const secret = randomBytes(32).toString('base64url');
   return {
     prefix,
     token: 'mqk_live_' + prefix + '.' + secret,
-    secretHash: hashApiKeySecret(secret),
+    secretHash: hashApiKeySecret(secret, pepper),
   };
 }
 
-export function hashApiKeySecret(secret: string): string {
-  return createHash('sha256').update(secret, 'utf8').digest('hex');
+export function hashApiKeySecret(secret: string, pepper: string): string {
+  assertApiKeyPepper(pepper);
+  return createHmac('sha256', pepper).update(secret, 'utf8').digest('hex');
 }
 
 export function parseApiKeyToken(token: string): ParsedApiKey | null {
@@ -61,8 +69,8 @@ export function parseBearerAuthorization(value: string | string[] | undefined): 
   return match?.[1] ? parseApiKeyToken(match[1]) : null;
 }
 
-export function verifyApiKeySecret(secret: string, storedHash: string): boolean {
-  const candidate = Buffer.from(hashApiKeySecret(secret), 'hex');
+export function verifyApiKeySecret(secret: string, storedHash: string, pepper: string): boolean {
+  const candidate = Buffer.from(hashApiKeySecret(secret, pepper), 'hex');
   const wellFormedHash = /^[a-f0-9]{64}$/.test(storedHash);
   const expected = wellFormedHash ? Buffer.from(storedHash, 'hex') : Buffer.alloc(32);
   const equal = timingSafeEqual(candidate, expected);

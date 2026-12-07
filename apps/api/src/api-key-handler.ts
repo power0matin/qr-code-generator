@@ -96,6 +96,7 @@ export async function handleApiKeyRequest(
   request: IncomingMessage,
   response: ServerResponse,
   requestId: string,
+  pepper: string,
 ): Promise<void> {
   let pathname: string;
   try {
@@ -124,7 +125,7 @@ export async function handleApiKeyRequest(
     return;
   }
 
-  const identity = await authenticateApiKey(database, request.headers);
+  const identity = await authenticateApiKey(database, request.headers, pepper);
   if (!identity) {
     response.setHeader('www-authenticate', 'Bearer');
     sendJson(response, 401, { error: { code: 'unauthorized', message: 'A valid API key is required' } }, requestId);
@@ -185,7 +186,7 @@ export async function handleApiKeyRequest(
       return;
     }
 
-    const issued = await createTenantApiKey(database, identity.tenantId, scopes, expiresAt);
+    const issued = await createTenantApiKey(database, identity.tenantId, scopes, expiresAt, pepper);
     sendJson(response, 201, { data: issued }, requestId);
     return;
   }
@@ -227,7 +228,7 @@ export async function handleApiKeyRequest(
 
     let issued: Awaited<ReturnType<typeof rotateTenantApiKey>>;
     try {
-      issued = await rotateTenantApiKey(database, identity.tenantId, keyId, parsedScopes ?? undefined, expiresAt);
+      issued = await rotateTenantApiKey(database, identity.tenantId, keyId, parsedScopes ?? undefined, expiresAt, pepper);
     } catch (error) {
       if (error instanceof LastManagingApiKeyError) {
         sendJson(response, 409, {
