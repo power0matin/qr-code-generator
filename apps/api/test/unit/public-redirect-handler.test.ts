@@ -67,7 +67,8 @@ describe('public dynamic redirects', () => {
       const unsupportedMethod = await fetch(origin + '/r/' + code, { method: 'POST' });
       expect(unsupportedMethod.status).toBe(405);
       expect(unsupportedMethod.headers.get('allow')).toBe('GET, HEAD');
-      expect((await unsupportedMethod.json()).error).toMatchObject({ code: 'method_not_allowed' });
+      const unsupportedBody = await unsupportedMethod.json() as { error?: { code?: string } };
+      expect(unsupportedBody.error?.code).toBe('method_not_allowed');
     } finally {
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));

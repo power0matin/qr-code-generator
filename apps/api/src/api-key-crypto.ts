@@ -45,6 +45,7 @@ export function hashApiKeySecret(secret: string, pepper: string): string {
   assertApiKeyPepper(pepper);
   // API key secrets are uniformly random 256-bit values, not user-chosen passwords.
   // A keyed HMAC is appropriate here and also protects against database-only disclosure.
+
   // codeql[js/insufficient-password-hash]
   return createHmac('sha256', pepper).update(secret, 'utf8').digest('hex');
 }
