@@ -23,10 +23,10 @@ test('dynamic link dashboard stays noindex and keeps the API key out of browser 
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/i);
 
   const apiKey = 'mqk_live_AbCdEf123456.' + 'A'.repeat(43);
-  const apiOrigin = 'https://api.example.test';
+  const apiOrigin = new URL(page.url()).origin;
   const pageOrigin = new URL(page.url()).origin;
   const corsHeaders = { 'access-control-allow-origin': pageOrigin, vary: 'Origin' };
-  await page.route('https://api.example.test/v1/links**', async (route) => {
+  await page.route(`${apiOrigin}/v1/links**`, async (route) => {
     const method = route.request().method();
     if (method === 'OPTIONS') {
       await route.fulfill({
