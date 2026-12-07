@@ -99,6 +99,11 @@ export function parsePublicRedirectOrigin(value: string | undefined): string | n
     url.search.length > 0 ||
     url.hash.length > 0
   ) throw new Error('PUBLIC_REDIRECT_ORIGIN must be an HTTP(S) origin without credentials, path, query or fragment');
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const loopback = hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '127.0.0.1' || hostname === '::1';
+  if (url.protocol === 'http:' && !loopback) {
+    throw new Error('PUBLIC_REDIRECT_ORIGIN must use HTTPS except for localhost development origins');
+  }
   return url.origin;
 }
 
