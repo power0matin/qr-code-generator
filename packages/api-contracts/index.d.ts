@@ -11,6 +11,7 @@ export interface UpdateDynamicLinkRequest {
   readonly status?: 'active' | 'disabled';
 }
 
+export declare function isValidIsoDateTime(value: unknown): boolean;
 export declare function parseCreateDynamicLinkRequest(value: unknown): CreateDynamicLinkRequest | null;
 export declare function parseUpdateDynamicLinkRequest(value: unknown): UpdateDynamicLinkRequest | null;
 export declare function parseAnalyticsDays(value: string | null | undefined, repeated?: boolean): number | null;
