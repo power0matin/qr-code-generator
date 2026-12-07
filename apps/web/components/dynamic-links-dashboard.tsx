@@ -21,6 +21,13 @@ interface LinksPage {
   readonly nextCursor: string | null;
 }
 
+interface DynamicLinkAnalytics {
+  readonly linkId: string;
+  readonly days: number;
+  readonly totalRequests: string;
+  readonly daily: readonly { readonly day: string; readonly requestCount: string }[];
+}
+
 interface ApiEnvelope<T> {
   readonly data?: T;
   readonly error?: { readonly code?: string; readonly message?: string };
@@ -80,6 +87,8 @@ export function DynamicLinksDashboard() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [analytics, setAnalytics] = useState<DynamicLinkAnalytics | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
 
   const selectedLink = links.find((link) => link.id === selectedId) ?? null;
   const selectedQr = useMemo(() => {
@@ -256,6 +265,23 @@ export function DynamicLinksDashboard() {
     }
   };
 
+  const loadAnalytics = async () => {
+    if (!selectedLink) return;
+    setAnalyticsLoading(true);
+    setError('');
+    try {
+      const result = await request<ApiEnvelope<DynamicLinkAnalytics>>(
+        '/v1/links/' + selectedLink.id + '/analytics?days=30',
+      );
+      if (!result.data) throw new Error('The API did not return analytics for this link.');
+      setAnalytics(result.data);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Analytics could not be loaded.');
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  };
+
   const disableLink = async (link: DynamicLink) => {
     setSaving(true);
     setError('');
@@ -348,7 +374,7 @@ export function DynamicLinksDashboard() {
             </div>
             {links.length === 0 ? <p className="dynamic-empty">No links yet. Create your first dynamic QR above.</p> : <div className="dynamic-link-list">
               {links.map((link) => <article className={'dynamic-link-card' + (selectedId === link.id ? ' is-selected' : '')} key={link.id}>
-                <button className="dynamic-link-select" type="button" onClick={() => { setSelectedId(link.id); setEditDestination(link.destinationUrl); }}>
+                <button className="dynamic-link-select" type="button" onClick={() => { setSelectedId(link.id); setEditDestination(link.destinationUrl); setAnalytics(null); }}>
                   <span className="dynamic-link-title">{link.label || 'Untitled dynamic QR'}</span>
                   <span className="dynamic-link-destination">{link.destinationUrl}</span>
                   <span className="dynamic-link-meta"><span className={'dynamic-state ' + link.status}>{link.status}</span> · Expires: {formatDate(link.expiresAt)}</span>
@@ -371,6 +397,34 @@ export function DynamicLinksDashboard() {
             {selectedQr ? <div className="dynamic-qr" dangerouslySetInnerHTML={{ __html: selectedQr }}/> : <p className="error">This redirect URL could not be rendered as a QR.</p>}
             <a className="dynamic-short-url" href={selectedLink.shortUrl} target="_blank" rel="noopener noreferrer">{selectedLink.shortUrl}</a>
             <p className="help">Keep this QR artwork. Updating the destination changes the redirect target, not this URL.</p>
+            <div className="dynamic-analytics">
+              <div className="dynamic-analytics-heading">
+                <div>
+                  <strong>Redirect requests</strong>
+                  <p className="help">Aggregate HTTP GET requests · last 30 days</p>
+                </div>
+                <button className="button compact" type="button" onClick={() => void loadAnalytics()} disabled={analyticsLoading}>
+                  {analyticsLoading ? 'Loading…' : 'Load analytics'}
+                </button>
+              </div>
+              {analytics ? <>
+                <strong className="dynamic-analytics-total">{analytics.totalRequests}</strong>
+                <div className="dynamic-analytics-bars" role="img" aria-label={'Daily redirect requests for the last ' + analytics.days + ' days'}>
+                  {analytics.daily.map((day) => {
+                    const maximum = Math.max(1, ...analytics.daily.map((item) => Number(item.requestCount)));
+                    const value = Number(day.requestCount);
+                    const height = value === 0 ? 2 : Math.max(5, Math.round((value / maximum) * 100));
+                    return <span
+                      className="dynamic-analytics-bar"
+                      key={day.day}
+                      title={day.day + ': ' + day.requestCount + ' redirect requests'}
+                      style={{ height: height + '%' }}
+                    />;
+                  })}
+                </div>
+                <p className="help">These are redirect requests, not guaranteed human scans. HEAD checks and visitor identity data are not stored.</p>
+              </> : <p className="help">Analytics are loaded only when requested. Your API key needs the analytics:read scope.</p>}
+            </div>
             <form className="form-stack" onSubmit={(event) => void updateDestination(event)}>
               <div className="field">
                 <label htmlFor="dynamic-edit-destination">Change destination</label>

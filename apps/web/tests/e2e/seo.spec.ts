@@ -23,6 +23,26 @@ test('dynamic link dashboard stays noindex and keeps the API key out of browser 
   const apiOrigin = new URL(page.url()).origin;
   await page.route('**/v1/links**', async (route) => {
     const method = route.request().method();
+    if (method === 'GET' && route.request().url().includes('/analytics')) {
+      const today = '2026-12-07';
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            linkId: '550e8400-e29b-41d4-a716-446655440000',
+            days: 30,
+            totalRequests: '3',
+            daily: Array.from({ length: 30 }, (_, index) => ({
+              day: today,
+              requestCount: index === 29 ? '3' : '0',
+            })),
+          },
+          requestId: 'e2e-analytics',
+        }),
+      });
+      return;
+    }
     if (method === 'GET') {
       await route.fulfill({
         status: 200,
@@ -66,6 +86,10 @@ test('dynamic link dashboard stays noindex and keeps the API key out of browser 
   await expect(page.getByText('E2E campaign', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /links\.example\.test\/r\// })).toBeVisible();
   await expect(page.locator('.dynamic-qr svg')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Load analytics' }).click();
+  await expect(page.getByText('Redirect requests', { exact: true })).toBeVisible();
+  await expect(page.locator('.dynamic-analytics-total')).toHaveText('3');
+  await expect(page.locator('.dynamic-analytics-bars .dynamic-analytics-bar')).toHaveCount(30);
 
   const storedValues = await page.evaluate(() => {
     const readStorage = (storage: Storage) => Array.from({ length: storage.length }, (_, index) => {

@@ -509,3 +509,12 @@ html[data-theme='dark'] .hero-qr-shell {
   .dynamic-link-card { align-items: flex-start; }
   .dynamic-link-card .button.compact { flex: 0 0 auto; }
 }
+
+.dynamic-analytics { display: grid; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.dynamic-analytics-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.dynamic-analytics-heading strong { font-size: 12px; }
+.dynamic-analytics-heading .help { margin: 3px 0 0; }
+.dynamic-analytics-total { font-size: 26px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.dynamic-analytics-bars { display: flex; align-items: flex-end; gap: 3px; height: 72px; min-width: 0; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.dynamic-analytics-bar { display: block; flex: 1 1 0; min-width: 2px; border-radius: 3px 3px 0 0; background: var(--accent); opacity: .8; }
+@media (max-width: 520px) { .dynamic-analytics-heading { align-items: stretch; flex-direction: column; } }
