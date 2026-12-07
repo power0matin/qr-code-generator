@@ -29,7 +29,7 @@ function httpDestination(value) {
   }
 }
 
-function dateTime(value) {
+export function isValidIsoDateTime(value) {
   if (typeof value !== 'string' || value.length > 40) return false;
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
   if (!match) return false;
@@ -65,7 +65,7 @@ export function parseCreateDynamicLinkRequest(value) {
   if (!httpDestination(value.destinationUrl)) return null;
   if (Object.hasOwn(value, 'label') && value.label !== null &&
       (typeof value.label !== 'string' || value.label.length > 120 || /[\u0000-\u001f\u007f]/.test(value.label))) return null;
-  if (Object.hasOwn(value, 'expiresAt') && value.expiresAt !== null && !dateTime(value.expiresAt)) return null;
+  if (Object.hasOwn(value, 'expiresAt') && value.expiresAt !== null && !isValidIsoDateTime(value.expiresAt)) return null;
 
   const result = { destinationUrl: value.destinationUrl };
   if (Object.hasOwn(value, 'label')) result.label = value.label;
@@ -79,7 +79,7 @@ export function parseUpdateDynamicLinkRequest(value) {
       !httpDestination(value.destinationUrl)) return null;
   if (Object.hasOwn(value, 'label') && value.label !== null &&
       (typeof value.label !== 'string' || value.label.length > 120 || /[\u0000-\u001f\u007f]/.test(value.label))) return null;
-  if (Object.hasOwn(value, 'expiresAt') && value.expiresAt !== null && !dateTime(value.expiresAt)) return null;
+  if (Object.hasOwn(value, 'expiresAt') && value.expiresAt !== null && !isValidIsoDateTime(value.expiresAt)) return null;
   if (Object.hasOwn(value, 'status') && value.status !== 'active' && value.status !== 'disabled') return null;
   return { ...value };
 }
@@ -420,6 +420,7 @@ export const openApiDocument = {
         tags: ['API keys'], summary: 'Atomically rotate an API key', security: bearer,
         parameters: [parameter('id', 'API key UUID.', { type: 'string', format: 'uuid' })],
         requestBody: {
+          required: true,
           content: {
             'application/json': {
               schema: {
