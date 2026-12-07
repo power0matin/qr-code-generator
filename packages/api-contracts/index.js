@@ -209,7 +209,14 @@ export const apiContractSchemas = {
     required: ['id', 'prefix', 'scopes', 'createdAt', 'expiresAt', 'lastUsedAt', 'revokedAt'],
     properties: {
       id: { type: 'string', format: 'uuid' },
-      prefix: { type: 'string', pattern: '^[A-Za-z0-9_-]{12}
+      prefix: { type: 'string', pattern: '^[A-Za-z0-9_-]{12}$' },
+      scopes: { $ref: '#/components/schemas/ApiKeyScopes' },
+      createdAt: { type: 'string', format: 'date-time' },
+      expiresAt: { type: ['string', 'null'], format: 'date-time' },
+      lastUsedAt: { type: ['string', 'null'], format: 'date-time' },
+      revokedAt: { type: ['string', 'null'], format: 'date-time' },
+    },
+  },
   ApiKeyIssuedResponse: {
     type: 'object',
     required: ['data', 'requestId'],
@@ -217,7 +224,17 @@ export const apiContractSchemas = {
       data: {
         allOf: [
           { $ref: '#/components/schemas/ApiKeyMetadata' },
-          { type: 'object', required: ['token'], properties: { token: { type: 'string', pattern: '^mqk_live_[A-Za-z0-9_-]{12}\\.[A-Za-z0-9_-]{43},
+          {
+            type: 'object',
+            required: ['token'],
+            properties: {
+              token: {
+                type: 'string',
+                pattern: '^mqk_live_[A-Za-z0-9_-]{12}[.][A-Za-z0-9_-]{43}$',
+                description: 'One-time secret. Store it immediately; it is never returned again.',
+              },
+            },
+          },
         ],
       },
       requestId: { type: 'string' },
