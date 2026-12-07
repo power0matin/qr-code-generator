@@ -51,6 +51,7 @@ describe('dynamic destination URL validation', () => {
 
   it('rejects oversized values and non-string input', () => {
     expect(normalizeDestinationUrl('https://example.com/' + 'a'.repeat(2_050))).toBeNull();
+    expect(normalizeDestinationUrl('https://example.com/' + ' '.repeat(700))).toBeNull();
     expect(normalizeDestinationUrl({ url: 'https://example.com' })).toBeNull();
   });
 });
