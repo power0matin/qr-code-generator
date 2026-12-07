@@ -299,7 +299,7 @@ export function DynamicLinksDashboard() {
           <input id="dynamic-api-key" className="input" type="password" autoComplete="off" spellCheck={false} placeholder="mqk_live_..." value={apiKeyInput} onChange={(event) => setApiKeyInput(event.target.value)} required/>
         </div>
       </div>
-      <p className="help">The key is used only in this page's memory. It is not written to localStorage, IndexedDB, cookies or the URL, and it is cleared when you disconnect or reload.</p>
+      <p className="help">The key is used only in this page&apos;s memory. It is not written to localStorage, IndexedDB, cookies or the URL, and it is cleared when you disconnect or reload.</p>
       <button className="button accent" type="submit" disabled={loading}>{loading ? 'Connecting…' : 'Connect'}</button>
     </form> : <div className="dynamic-connected">
       <div className="dynamic-connection-bar panel">
