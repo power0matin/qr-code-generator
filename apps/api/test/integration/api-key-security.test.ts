@@ -5,6 +5,7 @@ import { runMigrations } from '../../src/migrate.js';
 import { bootstrapTenant, createTenantApiKey } from '../../src/api-key-service.js';
 import { createHealthServer } from '../../src/health-server.js';
 import { handleApiRequest } from '../../src/api-router.js';
+import { pruneDailyLinkAnalytics } from '../../src/analytics-retention.js';
 import { consumeApiKeyRateLimit } from '../../src/api-rate-limit.js';
 import {
   completeIdempotencyRecord,
@@ -401,6 +402,28 @@ describe('Phase 3B tenant API-key security', () => {
     expect(updatedRedirect.status).toBe(302);
     expect(updatedRedirect.headers.get('location')).toBe('https://example.net/updated');
 
+    const analyticsResponse = await apiRequest('/v1/links/' + createdLink.id + '/analytics?days=30', {
+      token: rotated.token,
+    });
+    expect(analyticsResponse.status).toBe(200);
+    const analyticsBody = await responseJson(analyticsResponse);
+    const analytics = analyticsBody['data'] as {
+      linkId: string;
+      days: number;
+      totalRequests: string;
+      daily: Array<{ day: string; requestCount: string }>;
+    };
+    expect(analytics.linkId).toBe(createdLink.id);
+    expect(analytics.days).toBe(30);
+    expect(analytics.totalRequests).toBe('2');
+    expect(analytics.daily).toHaveLength(30);
+    expect(analytics.daily.at(-1)?.requestCount).toBe('2');
+
+    const invalidAnalyticsRange = await apiRequest('/v1/links/' + createdLink.id + '/analytics?days=0', {
+      token: rotated.token,
+    });
+    expect(invalidAnalyticsRange.status).toBe(400);
+
     const linkReadKey = await createTenantApiKey(
       database,
       secondaryTenantId,
@@ -464,6 +487,37 @@ describe('Phase 3B tenant API-key security', () => {
 
     const otherTenantSecondLink = await apiRequest('/v1/links/' + secondLink.id, { token: linkReadKey.token });
     expect(otherTenantSecondLink.status).toBe(404);
+
+    const insufficientAnalyticsScope = await apiRequest('/v1/links/' + createdLink.id + '/analytics', {
+      token: linkReadKey.token,
+    });
+    expect(insufficientAnalyticsScope.status).toBe(403);
+
+    const secondaryAnalyticsKey = await createTenantApiKey(
+      database,
+      secondaryTenantId,
+      ['analytics:read'],
+      new Date(Date.now() + 30 * 24 * 60 * 60 * 1_000),
+      testApiKeyPepper,
+    );
+    const crossTenantAnalytics = await apiRequest('/v1/links/' + createdLink.id + '/analytics', {
+      token: secondaryAnalyticsKey.token,
+    });
+    expect(crossTenantAnalytics.status).toBe(404);
+
+    await database.unsafe(
+      "INSERT INTO moduqr.link_clicks_daily (tenant_id, link_id, day, click_count) " +
+      "VALUES ($1::uuid, $2::uuid, CURRENT_DATE - 100, 7)",
+      [bootstrapTenantId, createdLink.id],
+    );
+    const prunedRows = await pruneDailyLinkAnalytics(database, 90);
+    expect(prunedRows).toBe(1);
+    const oldAnalytics = await database.unsafe(
+      "SELECT count(*)::text AS count FROM moduqr.link_clicks_daily " +
+      "WHERE tenant_id = $1::uuid AND link_id = $2::uuid AND day < CURRENT_DATE - 90",
+      [bootstrapTenantId, createdLink.id],
+    ) as Array<{ count: string }>;
+    expect(oldAnalytics[0]?.count).toBe('0');
 
 
   }, 60_000);
