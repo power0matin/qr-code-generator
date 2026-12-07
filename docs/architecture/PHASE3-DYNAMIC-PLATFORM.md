@@ -1,6 +1,6 @@
 # Phase 3 — Dynamic & Developer Platform
 
-**Status:** Architecture and delivery plan. Static QR Studio v0.1.0 and the Phase 3A API/PostgreSQL foundation are shipped. Phase 3B tenant and API-key security is under implementation; API-key digests use a required deployment pepper.
+**Status:** Static QR Studio v0.1.0 and Phase 3A are shipped. Phase 3B has passed CI on its dedicated branch but PR #20 remains unmerged. Phase 3C/3D and the first Phase 3E OpenAPI contract are being validated on a separate work branch; none are released or deployed.
 
 Phase 3 adds an optional hosted/self-hosted dynamic-link platform. It must not change the privacy, availability, or deployment requirements of the existing static QR Studio.
 
@@ -322,9 +322,10 @@ Environment variables should be documented in a dedicated server example file. N
 
 ### Phase 3E — Developer platform
 
-- Publish OpenAPI from the same schemas used at runtime.
-- Add API documentation and examples.
-- Only after the contract has stabilized, add SDK, React helper, CLI, embed, and MCP integrations as separate packages.
+- Keep runtime request validators and OpenAPI 3.1 schemas in a dedicated `packages/api-contracts` workspace package.
+- Serve the contract publicly at `GET /v1/openapi.json` so clients can discover the versioned HTTP surface without an API key.
+- Add API documentation, scoped examples and contract tests.
+- Only after the HTTP contract has stabilized and compatibility rules are documented, add SDK, React helper, CLI, embed, and MCP integrations as separate packages.
 
 **Acceptance:** OpenAPI contract tests, compatibility policy, package smoke tests, examples using real API responses, and independent release/versioning rules.
 

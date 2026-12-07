@@ -69,8 +69,15 @@ Acceptance still requires the complete CI and CodeQL gates, PostgreSQL integrati
 
 Acceptance requires aggregation correctness, write-failure resilience, retention tests, tenant isolation, and privacy/security review.
 
-### Phase 3E — Developer platform
+### Phase 3E — Developer platform — Implementation in progress
 
-OpenAPI generated from runtime contracts, API documentation and examples. SDK, React helper, CLI, embed and MCP integrations follow only after the HTTP contract is stable.
+The current branch adds the first contract increment:
+
+- Dedicated `packages/api-contracts` workspace with runtime request validators and shared OpenAPI 3.1 schemas.
+- Public `GET /v1/openapi.json` endpoint; the API does not require a bearer key to retrieve the contract.
+- Contract tests for create/update body validation, analytics range parsing and documented routes.
+- API examples, scope requirements and error behavior in `apps/api/README.md`.
+
+The HTTP contract is not yet a stable public compatibility commitment. SDK, React helper, CLI, embed and MCP integrations stay deferred until the runtime and OpenAPI contracts pass CI, integration and browser regression gates and have been reviewed for compatibility/versioning.
 
 Each phase is gated by regression, accessibility, performance, dependency, privacy, security and operational reviews.
