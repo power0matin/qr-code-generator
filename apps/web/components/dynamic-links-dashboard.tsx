@@ -403,7 +403,7 @@ export function DynamicLinksDashboard() {
             </div>
           </div>
           {selectedLink ? <>
-            {selectedQr ? <div className="dynamic-qr" dangerouslySetInnerHTML={{ __html: selectedQr }}/> : <p className="error">This redirect URL could not be rendered as a QR.</p>}
+            {selectedQr ? <div className="dynamic-qr" role="img" aria-label={'QR code for ' + (selectedLink.label || 'dynamic link')} dangerouslySetInnerHTML={{ __html: selectedQr }}/> : <p className="error">This redirect URL could not be rendered as a QR.</p>}
             <a className="dynamic-short-url" href={selectedLink.shortUrl} target="_blank" rel="noopener noreferrer">{selectedLink.shortUrl}</a>
             <p className="help">Keep this QR artwork. Updating the destination changes the redirect target, not this URL.</p>
             <div className="dynamic-analytics">
