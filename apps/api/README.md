@@ -43,7 +43,7 @@ Removing the named volume is destructive. Do not run that operation unless the l
 | HOST | No | 0.0.0.0 | HTTP bind address |
 | PORT | No | 4100 | HTTP bind port |
 | API_KEY_PEPPER | Yes | — | Stable HMAC secret; generate at least 32 random bytes |
-| PUBLIC_REDIRECT_ORIGIN | For dynamic links | — | Public HTTP(S) origin used to build stable redirect URLs |
+| PUBLIC_REDIRECT_ORIGIN | For dynamic links | — | Canonical HTTPS origin used to build redirect URLs; localhost HTTP is allowed for development |
 | API_CORS_ORIGINS | No | empty | Exact comma-separated HTTPS origins allowed to call the API from a browser; localhost HTTP is allowed for development |
 
 Only PostgreSQL URLs are accepted. The current configuration supports a single `sslmode` URL parameter and rejects unknown options. Use an encrypted PostgreSQL connection for remote production databases. Never commit real credentials. The local Compose password is not a production secret-management strategy.
@@ -134,6 +134,31 @@ docker compose --env-file .env.api -f compose.api.yaml run --rm api node dist/pr
 ~~~
 
 The retention command deletes in bounded batches. It does not run as an always-on worker. Removing a dynamic link cascades its aggregate rows; disabling a link preserves its historical totals.
+
+## Public redirect production requirements
+
+The application-level 60-request/minute limit protects authenticated API-key management routes. Anonymous `GET /r/{code}` and `HEAD /r/{code}` requests do not have an application-level per-IP limiter.
+
+Before exposing the redirect path publicly:
+
+- Terminate TLS at a trusted reverse proxy or load balancer and configure `PUBLIC_REDIRECT_ORIGIN` with the canonical HTTPS origin. Plain HTTP is accepted only for localhost development.
+- Apply request-rate and burst limits specifically to `/r/` at the trusted ingress. Tune the threshold against expected traffic and shared-NAT use; do not assume the illustrative values below fit every deployment.
+- Keep the Compose API port bound to loopback. Do not publish the Node API or PostgreSQL directly to the public internet.
+- Configure monitoring for redirect volume, 429/5xx responses, database health and aggregate-write failures. Confirm PostgreSQL backup and restore procedures before production use.
+
+Example Nginx directives (the zone belongs in the `http` context; the location belongs in the relevant TLS `server` block):
+
+```nginx
+limit_req_zone $binary_remote_addr zone=moduqr_redirects:10m rate=10r/s;
+
+location ^~ /r/ {
+    limit_req zone=moduqr_redirects burst=30 nodelay;
+    limit_req_status 429;
+    proxy_pass http://127.0.0.1:4100;
+}
+```
+
+These settings are an example starting point, not a universal traffic policy. The API does not persist visitor IP addresses; rate limiting belongs at the ingress where the trusted client address is known. Do not trust client-supplied forwarding headers.
 
 ## Browser access and CORS
 
