@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createApiDatabase } from './database-client.js';
 import { loadApiConfig } from './config.js';
 import { createDatabaseProbe } from './database.js';
-import { handleApiKeyRequest } from './api-key-handler.js';
+import { handleApiRequest } from './api-router.js';
 import { createHealthServer } from './health-server.js';
 import { writeLog } from './logger.js';
 
@@ -24,7 +24,8 @@ export function startServer(): void {
   const server = createHealthServer({
     probeDatabase: createDatabaseProbe(config.databaseEnvironment),
     handleApiRequest: (request, response, requestId) =>
-      handleApiKeyRequest(database, request, response, requestId, config.apiKeyPepper),
+      handleApiRequest(database, request, response, requestId, config),
+    corsAllowedOrigins: config.corsAllowedOrigins,
   });
 
   server.once('error', () => {

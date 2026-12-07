@@ -15,6 +15,35 @@ function hasHttpsPublicOrigin(): boolean {
 
 const useHttpsOnlyHeaders = !isDevelopment && hasHttpsPublicOrigin();
 
+function getApiOrigins(): string[] {
+  const configured = process.env['NEXT_PUBLIC_API_ORIGINS'] ?? '';
+  if (configured.trim().length === 0) return [];
+  const values = configured.split(',').map((value) => value.trim());
+  if (values.length > 20 || values.some((value) => value.length === 0)) {
+    throw new Error('NEXT_PUBLIC_API_ORIGINS must contain up to 20 explicit origins');
+  }
+  const origins = values.map((value) => {
+    let url: URL;
+    try { url = new URL(value); } catch { throw new Error('NEXT_PUBLIC_API_ORIGINS contains an invalid URL'); }
+    if (
+      (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+      !url.hostname || url.username.length > 0 || url.password.length > 0 ||
+      url.pathname !== '/' || url.search.length > 0 || url.hash.length > 0
+    ) throw new Error('NEXT_PUBLIC_API_ORIGINS entries must be plain HTTP(S) origins');
+    const hostname = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    const local = hostname === 'localhost' || hostname.endsWith('.localhost') ||
+      hostname === '127.0.0.1' || hostname === '::1';
+    if (!isDevelopment && url.protocol !== 'https:') throw new Error('NEXT_PUBLIC_API_ORIGINS requires HTTPS outside development');
+    if (url.protocol === 'http:' && !local) throw new Error('HTTP API origins are allowed only for localhost during development');
+    return url.origin;
+  });
+  if (new Set(origins).size !== origins.length) throw new Error('NEXT_PUBLIC_API_ORIGINS contains duplicate origins');
+  return origins;
+}
+
+const allowedApiOrigins = getApiOrigins();
+const connectSource = ["'self'", ...allowedApiOrigins].join(' ');
+
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ''}`,
@@ -22,7 +51,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  'connect-src ' + connectSource,
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",

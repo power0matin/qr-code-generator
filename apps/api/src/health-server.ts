@@ -12,6 +12,7 @@ export type HealthLogger = (
 export interface HealthServerOptions {
   readonly probeDatabase: DatabaseProbe;
   readonly handleApiRequest?: (request: IncomingMessage, response: ServerResponse, requestId: string) => Promise<void>;
+  readonly corsAllowedOrigins?: readonly string[];
   readonly log?: HealthLogger;
 }
 
@@ -45,7 +46,7 @@ function getRoute(request: IncomingMessage): 'live' | 'ready' | 'api' | 'unknown
     const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
     if (pathname === '/health/live') return 'live';
     if (pathname === '/health/ready') return 'ready';
-    if (pathname === '/v1' || pathname.startsWith('/v1/')) return 'api';
+    if (pathname === '/v1' || pathname.startsWith('/v1/') || pathname === '/r' || pathname.startsWith('/r/')) return 'api';
   } catch {
     return 'unknown';
   }
@@ -54,6 +55,7 @@ function getRoute(request: IncomingMessage): 'live' | 'ready' | 'api' | 'unknown
 
 export function createHealthServer(options: HealthServerOptions): Server {
   const log = options.log ?? writeLog;
+  const corsAllowedOrigins = new Set(options.corsAllowedOrigins ?? []);
 
   const server = createServer((request, response) => {
     void (async () => {
@@ -67,9 +69,30 @@ export function createHealthServer(options: HealthServerOptions): Server {
           ? method
           : method === 'UNKNOWN' ? 'UNKNOWN' : 'OTHER';
       const route = getRoute(request);
+      const requestOrigin = request.headers.origin;
+      const allowedOrigin = typeof requestOrigin === 'string' && corsAllowedOrigins.has(requestOrigin)
+        ? requestOrigin
+        : null;
       let statusCode = 200;
+      if (allowedOrigin) {
+        response.setHeader('access-control-allow-origin', allowedOrigin);
+        response.setHeader('vary', 'Origin, Authorization');
+      }
 
-      if (route === 'api' && options.handleApiRequest) {
+      if (method === 'OPTIONS' && request.headers['access-control-request-method'] !== undefined) {
+        if (allowedOrigin && route === 'api') {
+          statusCode = 204;
+          response.statusCode = statusCode;
+          response.setHeader('access-control-allow-methods', 'GET, HEAD, POST, PATCH, DELETE, OPTIONS');
+          response.setHeader('access-control-allow-headers', 'Authorization, Content-Type, Idempotency-Key, X-Request-Id');
+          response.setHeader('access-control-max-age', '600');
+          response.setHeader('content-length', '0');
+          response.end();
+        } else {
+          statusCode = 403;
+          sendJson(response, method, statusCode, { error: { code: 'cors_origin_denied', message: 'Origin is not allowed' }, requestId }, requestId);
+        }
+      } else if (route === 'api' && options.handleApiRequest) {
         try {
           await options.handleApiRequest(request, response, requestId);
           statusCode = response.statusCode;

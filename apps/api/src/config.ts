@@ -7,6 +7,8 @@ export interface ApiRuntimeConfig {
   readonly port: number;
   readonly databaseUrl: string;
   readonly apiKeyPepper: string;
+  readonly publicRedirectOrigin: string | null;
+  readonly corsAllowedOrigins: readonly string[];
   readonly databaseEnvironment: NodeJS.ProcessEnv;
 }
 
@@ -83,6 +85,48 @@ export function parseDatabaseUrl(value: string): NodeJS.ProcessEnv {
   return environment;
 }
 
+export function parsePublicRedirectOrigin(value: string | undefined): string | null {
+  if (value === undefined || value.length === 0) return null;
+  if (value.length > 512) throw new Error('PUBLIC_REDIRECT_ORIGIN is invalid');
+  let url: URL;
+  try { url = new URL(value); } catch { throw new Error('PUBLIC_REDIRECT_ORIGIN is invalid'); }
+  if (
+    (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+    !url.hostname ||
+    url.username.length > 0 ||
+    url.password.length > 0 ||
+    url.pathname !== '/' ||
+    url.search.length > 0 ||
+    url.hash.length > 0
+  ) throw new Error('PUBLIC_REDIRECT_ORIGIN must be an HTTP(S) origin without credentials, path, query or fragment');
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const loopback = hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '127.0.0.1' || hostname === '::1';
+  if (url.protocol === 'http:' && !loopback) {
+    throw new Error('PUBLIC_REDIRECT_ORIGIN must use HTTPS except for localhost development origins');
+  }
+  return url.origin;
+}
+
+export function parseCorsAllowedOrigins(value: string | undefined): string[] {
+  if (value === undefined || value.trim().length === 0) return [];
+  const values = value.split(',').map((item) => item.trim());
+  if (values.length > 20 || values.some((item) => item.length === 0)) {
+    throw new Error('API_CORS_ORIGINS must contain up to 20 comma-separated HTTPS origins');
+  }
+  const origins = values.map((item) => {
+    const parsed = parsePublicRedirectOrigin(item);
+    if (!parsed) throw new Error('API_CORS_ORIGINS contains an invalid origin');
+    const host = new URL(parsed).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    const local = host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '::1';
+    if (!local && !parsed.startsWith('https://')) {
+      throw new Error('API_CORS_ORIGINS requires HTTPS outside localhost');
+    }
+    return parsed;
+  });
+  if (new Set(origins).size !== origins.length) throw new Error('API_CORS_ORIGINS contains duplicate origins');
+  return origins;
+}
+
 export function loadApiConfig(environment: NodeJS.ProcessEnv): ApiRuntimeConfig {
   const databaseUrl = environment['DATABASE_URL'];
   if (!databaseUrl) throw new Error('DATABASE_URL is required');
@@ -113,6 +157,8 @@ export function loadApiConfig(environment: NodeJS.ProcessEnv): ApiRuntimeConfig 
     port,
     databaseUrl,
     apiKeyPepper,
+    publicRedirectOrigin: parsePublicRedirectOrigin(environment['PUBLIC_REDIRECT_ORIGIN']),
+    corsAllowedOrigins: parseCorsAllowedOrigins(environment['API_CORS_ORIGINS']),
     databaseEnvironment: parseDatabaseUrl(databaseUrl),
   };
 }

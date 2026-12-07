@@ -1,0 +1,17 @@
+{
+  "name": "@moduqr/api-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js",
+      "default": "./index.js"
+    }
+  },
+  "types": "./index.d.ts",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}
