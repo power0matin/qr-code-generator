@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 test.use({ serviceWorkers: 'block' });
@@ -119,6 +120,31 @@ test('dynamic link dashboard stays noindex and keeps the API key out of browser 
     return readStorage(localStorage) + '\n' + readStorage(sessionStorage);
   });
   expect(storedValues).not.toContain(apiKey);
+
+  const viewport = page.viewportSize();
+  const mainBox = await page.locator('.dynamic-main-column').boundingBox();
+  const previewBox = await page.locator('.dynamic-preview').boundingBox();
+  expect(viewport).not.toBeNull();
+  expect(mainBox).not.toBeNull();
+  expect(previewBox).not.toBeNull();
+  if (viewport && mainBox && previewBox) {
+    if (viewport.width <= 760) {
+      expect(previewBox.y).toBeGreaterThanOrEqual(mainBox.y + mainBox.height - 1);
+    } else {
+      expect(previewBox.x).toBeGreaterThan(mainBox.x + mainBox.width - 1);
+    }
+  }
+
+  const hasHorizontalOverflow = await page.evaluate(() =>
+    document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(hasHorizontalOverflow).toBe(false);
+
+  const accessibility = await new AxeBuilder({ page })
+    .include('.dynamic-dashboard')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
 });
 
 test('batch generator is shipped and indexable', async ({ page }) => {
