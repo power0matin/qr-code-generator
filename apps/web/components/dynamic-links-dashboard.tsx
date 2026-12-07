@@ -50,6 +50,16 @@ function normalizeApiOrigin(value: string): string | null {
     const local = host === 'localhost' || host.endsWith('.localhost') ||
       host === '127.0.0.1' || host === '::1';
     if (!local && url.protocol !== 'https:') return null;
+    if (url.protocol === 'http:' && process.env.NODE_ENV !== 'development') return null;
+    const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+    const configuredOrigins = (process.env.NEXT_PUBLIC_API_ORIGINS ?? '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter((origin) => origin.length > 0)
+      .map((origin) => {
+        try { return new URL(origin).origin; } catch { return ''; }
+      });
+    if (url.origin !== currentOrigin && !configuredOrigins.includes(url.origin)) return null;
     return url.origin;
   } catch {
     return null;
@@ -160,7 +170,7 @@ export function DynamicLinksDashboard() {
     setMessage('');
     const origin = normalizeApiOrigin(apiOriginInput);
     if (!origin) {
-      setError('Enter an HTTPS API origin. HTTP is allowed only for localhost during development.');
+      setError('Use the same origin or one listed in NEXT_PUBLIC_API_ORIGINS. External origins must use HTTPS.');
       return;
     }
     const token = apiKeyInput.trim();
@@ -313,7 +323,7 @@ export function DynamicLinksDashboard() {
       <div className="panel-header">
         <div>
           <h3>Connect to your ModuQR API</h3>
-          <p>Use your self-hosted API origin and a key with links:read, links:write, links:delete and analytics:read scopes for the full dashboard.</p>
+          <p>Use the same-origin API or an HTTPS origin explicitly listed in NEXT_PUBLIC_API_ORIGINS. The API must allow this web origin in API_CORS_ORIGINS. Use links:read, links:write, links:delete and analytics:read scopes for the full dashboard.</p>
         </div>
       </div>
       <div className="dynamic-fields">
@@ -326,7 +336,7 @@ export function DynamicLinksDashboard() {
           <input id="dynamic-api-key" className="input" type="password" autoComplete="off" spellCheck={false} placeholder="mqk_live_..." value={apiKeyInput} onChange={(event) => setApiKeyInput(event.target.value)} required/>
         </div>
       </div>
-      <p className="help">The key is used only in this page&apos;s memory. It is not written to localStorage, IndexedDB, cookies or the URL, and it is cleared when you disconnect or reload.</p>
+      <p className="help">The key is used only in this page&apos;s memory. Cross-origin API access is restricted by the web build origin allowlist and the API CORS allowlist. It is not written to localStorage, IndexedDB, cookies or the URL, and it is cleared when you disconnect or reload.</p>
       <button className="button accent" type="submit" disabled={loading}>{loading ? 'Connecting…' : 'Connect'}</button>
     </form> : <div className="dynamic-connected">
       <div className="dynamic-connection-bar panel">

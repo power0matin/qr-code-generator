@@ -100,9 +100,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @moduqr/web build
+        env:
+          NEXT_PUBLIC_API_ORIGINS: https://api.example.test
       - run: pnpm --filter @moduqr/web test:e2e
         env:
           CI: 'true'
+          NEXT_PUBLIC_API_ORIGINS: https://api.example.test
       - name: Reject retry-flaky or unexpected browser tests
         run: pnpm check:e2e
       - name: Upload Playwright diagnostics
