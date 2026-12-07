@@ -55,6 +55,7 @@ async function apiRequest(
   const init: RequestInit = {
     method: options.method ?? 'GET',
     headers,
+    redirect: 'manual',
   };
   if (options.body !== undefined) init.body = JSON.stringify(options.body);
   return fetch(origin + path, init);
