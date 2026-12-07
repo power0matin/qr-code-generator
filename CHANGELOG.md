@@ -4,6 +4,49 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
+### Added
+- Optional Node.js/TypeScript API platform backed by PostgreSQL, with independent liveness/readiness contracts, bounded connections, structured operational logs and checksum-verified transactional migrations.
+- Optional Docker Compose deployment with private PostgreSQL storage, a one-shot migration service and an API bound to loopback.
+- Tenant bootstrap and scoped API-key lifecycle management, including cryptographically random 256-bit secrets, peppered HMAC-SHA-256 digest storage, strict Bearer authentication, expiry, rotation, revocation and key listing.
+- Tenant isolation and a 60-request-per-minute fixed-window limit per API key, with standard rate-limit headers and Retry-After responses.
+- Tenant-scoped dynamic QR link creation, listing, reading, updating and disabling with cursor pagination and opaque 128-bit public codes.
+- Public temporary 302 redirects with no-store headers, destination normalization and HTTP(S)-only destination validation.
+- Optional noindex dynamic-link dashboard with in-memory-only API-key handling.
+- Privacy-preserving daily redirect-request aggregates, tenant-scoped analytics endpoints, a 30-day dashboard chart and a bounded 90-day retention command.
+- Shared `@moduqr/api-contracts` workspace, runtime request validators and a public OpenAPI 3.1 document at `GET /v1/openapi.json`.
+
+### Changed
+- Preserved the browser-only static QR workflow: static generation, scanning, local projects, exports and PWA behavior do not depend on the API or PostgreSQL.
+- Completed the Phase 3A–3E dynamic-platform scope as an optional self-hosted mode; SDK, React helper, CLI, embed and MCP integrations remain deferred until the HTTP contract receives a compatibility review.
+- Restricted public redirect origins to HTTPS, allowing HTTP only for localhost development.
+- Added documented reverse-proxy rate limiting for anonymous `/r/` traffic without persisting visitor IP addresses.
+
+### Fixed
+- Made idempotency reservation, dynamic-link insertion and replay metadata completion a single PostgreSQL transaction.
+- Ensured concurrent requests with the same idempotency key receive the same created resource rather than generating duplicate links.
+- Ensured a failed link insert rolls back its idempotency reservation so the same key can be retried safely.
+- Made random public-code collision retries transaction-safe with `ON CONFLICT DO NOTHING`.
+- Rejected normalized destination URLs longer than the database column limit, not only oversized raw input values.
+
+### Security
+- Persist API-key digests rather than raw key secrets; key creation/rotation returns each secret once.
+- Keep tenant identifiers bound to the authenticated API-key record for every protected management query.
+- Reject unsupported URL schemes, credentials, local hostnames and non-public literal IP destinations; never fetch user-supplied destinations server-side.
+- Keep raw IP, User-Agent, referrer, fingerprint and per-request visitor identifiers out of analytics storage.
+- Require explicit CORS origin allowlists and HTTPS for public redirect origins.
+- Document ingress-level request limiting, trusted TLS termination, private service binding, secret handling, monitoring and database backup/restore requirements.
+
+### Documentation
+- Added endpoint, scope, bootstrap, analytics, retention, privacy and OpenAPI guidance in `apps/api/README.md`.
+- Updated the deployment guide, roadmap, versioning policy and repository overview for the v0.2.0 optional dynamic platform.
+
+### Tests
+- Added PostgreSQL integration regressions for concurrent idempotent link creation and transaction rollback/retry.
+- Added regressions for normalized URL-length limits and HTTPS-only public redirect origins.
+- Preserved the Phase 2 scanner, renderer, export, accessibility and responsive browser regression matrix.
+
 ## [0.1.0] - 2026-11-06
 
 ### Added

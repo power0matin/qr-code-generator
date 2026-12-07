@@ -4,7 +4,7 @@ ModuQR follows [Semantic Versioning](https://semver.org/) for releases. Product 
 
 ## Current release
 
-The first public release is `v0.1.0` (2026-11-06). It ships the static QR web application only. The Dynamic server platform, redirects, API and analytics are not included. Root, web app and all workspace package manifests use the same version. Workspace packages are private implementation modules; this release does not publish them to npm.
+The current release is `v0.2.0` (2026-12-07). It ships the complete static QR studio plus an optional self-hosted Phase 3 platform: tenant-scoped API-key security, dynamic links and redirects, privacy-preserving aggregate analytics, and an OpenAPI 3.1 HTTP contract. The API is not a hosted ModuQR service; public deployments require trusted TLS termination, ingress-level redirect rate limiting, protected secrets, monitoring and database backup/restore procedures. Root, web app and all workspace package manifests use the same version. Workspace packages are private implementation modules; this release does not publish them to npm.
 
 ## Pre-1.0 releases
 
