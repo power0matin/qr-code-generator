@@ -44,7 +44,7 @@ jobs:
       - name: Run lint, typecheck, unit tests and production build
         run: pnpm check
         env:
-          NEXT_PUBLIC_API_ORIGINS: ${{ vars.NEXT_PUBLIC_API_ORIGINS }}
+          NEXT_PUBLIC_API_ORIGINS: https://api.example.test
       - name: Enforce production bundle budgets
         run: pnpm check:bundle
       - name: Audit production dependencies
@@ -53,7 +53,7 @@ jobs:
         run: pnpm --filter @moduqr/web test:e2e
         env:
           CI: 'true'
-          NEXT_PUBLIC_API_ORIGINS: ${{ vars.NEXT_PUBLIC_API_ORIGINS }}
+          NEXT_PUBLIC_API_ORIGINS: https://api.example.test
       - name: Reject retry-flaky or unexpected browser tests
         run: pnpm check:e2e
       - name: Upload release browser diagnostics

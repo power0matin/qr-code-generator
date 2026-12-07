@@ -50,7 +50,6 @@ function normalizeApiOrigin(value: string): string | null {
     const local = host === 'localhost' || host.endsWith('.localhost') ||
       host === '127.0.0.1' || host === '::1';
     if (!local && url.protocol !== 'https:') return null;
-    if (url.protocol === 'http:' && process.env.NODE_ENV !== 'development') return null;
     const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
     const configuredOrigins = (process.env['NEXT_PUBLIC_API_ORIGINS'] ?? '')
       .split(',')
