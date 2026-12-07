@@ -20,8 +20,7 @@ test('create link contract rejects unknown fields and malformed shapes', () => {
   });
   assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com', tenantId: 'spoof' }), null);
   assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'javascript:alert(1)' }), null);
-  assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com
-' }), null);
+  assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com\n' }), null);
   assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com', expiresAt: 'tomorrow' }), null);
   assert.equal(parseCreateDynamicLinkRequest({ destinationUrl: 'https://example.com', expiresAt: '2026-99-99T12:00:00Z' }), null);
   assert.equal(parseCreateDynamicLinkRequest([]), null);
