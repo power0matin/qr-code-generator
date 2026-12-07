@@ -80,16 +80,12 @@ function toPublicLink(row: DynamicLinkRow, redirectOrigin: string): DynamicLinkW
   };
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505';
-}
-
 const selectColumns =
   'id::text AS "id", code, destination_url AS "destinationUrl", label, status, ' +
   'expires_at AS "expiresAt", created_at AS "createdAt", updated_at AS "updatedAt"';
 
 export async function createTenantDynamicLink(
-  database: ApiDatabase,
+  database: Pick<ApiDatabase, 'unsafe'>,
   tenantId: string,
   destinationUrl: string,
   label: string | null,
@@ -100,21 +96,22 @@ export async function createTenantDynamicLink(
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const code = randomBytes(16).toString('base64url');
-    try {
-      const rows = await database.unsafe(
-        'INSERT INTO moduqr.dynamic_links (id, tenant_id, code, destination_url, label, expires_at) ' +
-        "SELECT $1::uuid, tenants.id, $3, $4, $5, $6 FROM moduqr.tenants " +
-        "WHERE tenants.id = $2::uuid AND tenants.status = 'active' " +
-        'RETURNING ' + selectColumns,
-        [id, tenantId, code, destinationUrl, label, expiresAt],
-      ) as DynamicLinkRow[];
+    const rows = await database.unsafe(
+      'INSERT INTO moduqr.dynamic_links (id, tenant_id, code, destination_url, label, expires_at) ' +
+      "SELECT $1::uuid, tenants.id, $3, $4, $5, $6 FROM moduqr.tenants " +
+      "WHERE tenants.id = $2::uuid AND tenants.status = 'active' " +
+      'ON CONFLICT (code) DO NOTHING RETURNING ' + selectColumns,
+      [id, tenantId, code, destinationUrl, label, expiresAt],
+    ) as DynamicLinkRow[];
 
-      const row = rows[0];
-      if (!row) throw new Error('Tenant is unavailable');
-      return toPublicLink(row, redirectOrigin);
-    } catch (error) {
-      if (!isUniqueViolation(error) || attempt === 2) throw error;
-    }
+    const row = rows[0];
+    if (row) return toPublicLink(row, redirectOrigin);
+
+    const tenants = await database.unsafe(
+      "SELECT id FROM moduqr.tenants WHERE id = $1::uuid AND status = 'active' LIMIT 1",
+      [tenantId],
+    );
+    if (tenants.length === 0) throw new Error('Tenant is unavailable');
   }
 
   throw new Error('A unique dynamic link code could not be generated');
@@ -162,7 +159,7 @@ function buildPage(
 }
 
 export async function getTenantDynamicLink(
-  database: ApiDatabase,
+  database: Pick<ApiDatabase, 'unsafe'>,
   tenantId: string,
   linkId: string,
   redirectOrigin: string,
