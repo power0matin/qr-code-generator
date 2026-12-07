@@ -12,7 +12,8 @@ export type LogEvent =
   | 'migration_failed'
   | 'migration_verified'
   | 'migrations_complete'
-  | 'migrations_failed';
+  | 'migrations_failed'
+  | 'analytics_write_failed';
 
 export interface LogFields {
   readonly requestId?: string;

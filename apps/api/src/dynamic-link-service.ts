@@ -224,15 +224,81 @@ export async function disableTenantDynamicLink(
   return updateTenantDynamicLink(database, tenantId, linkId, { status: 'disabled' }, redirectOrigin);
 }
 
+export interface ActiveDynamicLinkDestination {
+  readonly linkId: string;
+  readonly tenantId: string;
+  readonly destinationUrl: string;
+}
+
 export async function findActiveDynamicLinkDestination(
   database: ApiDatabase,
   code: string,
-): Promise<string | null> {
+): Promise<ActiveDynamicLinkDestination | null> {
   const rows = await database.unsafe(
-    "SELECT destination_url AS destination FROM moduqr.dynamic_links " +
-    "WHERE code = $1 AND status = 'active' " +
+    "SELECT id::text AS \"linkId\", tenant_id::text AS \"tenantId\", destination_url AS \"destinationUrl\" " +
+    "FROM moduqr.dynamic_links WHERE code = $1 AND status = 'active' " +
     'AND (expires_at IS NULL OR expires_at > now()) LIMIT 1',
     [code],
-  ) as Array<{ destination: string }>;
-  return rows[0]?.destination ?? null;
+  ) as ActiveDynamicLinkDestination[];
+  return rows[0] ?? null;
+}
+
+export async function incrementDailyRedirectRequest(
+  database: ApiDatabase,
+  tenantId: string,
+  linkId: string,
+  now = new Date(),
+): Promise<void> {
+  const day = now.toISOString().slice(0, 10);
+  await database.unsafe(
+    'INSERT INTO moduqr.link_clicks_daily (tenant_id, link_id, day, click_count) ' +
+    'VALUES ($1::uuid, $2::uuid, $3::date, 1) ' +
+    'ON CONFLICT (tenant_id, link_id, day) DO UPDATE ' +
+    'SET click_count = moduqr.link_clicks_daily.click_count + 1, updated_at = now()',
+    [tenantId, linkId, day],
+  );
+}
+
+export interface DailyRedirectRequestCount {
+  readonly day: string;
+  readonly requestCount: string;
+}
+
+export interface DynamicLinkAnalytics {
+  readonly linkId: string;
+  readonly days: number;
+  readonly totalRequests: string;
+  readonly daily: readonly DailyRedirectRequestCount[];
+}
+
+export async function getTenantDynamicLinkAnalytics(
+  database: ApiDatabase,
+  tenantId: string,
+  linkId: string,
+  days: number,
+  now = new Date(),
+): Promise<DynamicLinkAnalytics | null> {
+  if (!Number.isInteger(days) || days < 1 || days > 90) {
+    throw new Error('Analytics range must be between 1 and 90 days');
+  }
+
+  const owned = await database.unsafe(
+    'SELECT id FROM moduqr.dynamic_links WHERE id = $1::uuid AND tenant_id = $2::uuid LIMIT 1',
+    [linkId, tenantId],
+  );
+  if (owned.length === 0) return null;
+
+  const endDay = now.toISOString().slice(0, 10);
+  const rows = await database.unsafe(
+    "SELECT to_char(calendar.day::date, 'YYYY-MM-DD') AS day, " +
+    'COALESCE(clicks.click_count, 0)::text AS "requestCount" ' +
+    'FROM generate_series($3::date - ($4::integer - 1), $3::date, interval \'1 day\') AS calendar(day) ' +
+    'LEFT JOIN moduqr.link_clicks_daily AS clicks ' +
+    'ON clicks.tenant_id = $1::uuid AND clicks.link_id = $2::uuid AND clicks.day = calendar.day::date ' +
+    'ORDER BY calendar.day ASC',
+    [tenantId, linkId, endDay, days],
+  ) as DailyRedirectRequestCount[];
+
+  const totalRequests = rows.reduce((total, row) => total + BigInt(row.requestCount), 0n).toString();
+  return { linkId, days, totalRequests, daily: rows };
 }

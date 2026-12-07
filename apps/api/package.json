@@ -14,7 +14,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "migrate": "node dist/migrate.js",
-    "bootstrap": "node dist/bootstrap.js"
+    "bootstrap": "node dist/bootstrap.js",
+    "prune:analytics": "node dist/prune-analytics.js"
   },
   "devDependencies": {
     "@types/node": "26.6.5",

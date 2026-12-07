@@ -5,6 +5,7 @@ import { normalizeDestinationUrl } from './destination-url.js';
 import {
   createTenantDynamicLink,
   decodeDynamicLinkCursor,
+  getTenantDynamicLinkAnalytics,
   disableTenantDynamicLink,
   getTenantDynamicLink,
   listTenantDynamicLinks,
@@ -158,18 +159,21 @@ export async function handleDynamicLinkManagementRequest(
   }
 
   const linkId = match[1]?.toLowerCase();
+  const analyticsRoute = match[2] === 'analytics';
   const method = request.method ?? 'UNKNOWN';
-  const allowedMethod = linkId
-    ? method === 'GET' || method === 'PATCH' || method === 'DELETE'
-    : method === 'GET' || method === 'POST';
+  const allowedMethod = analyticsRoute
+    ? Boolean(linkId) && method === 'GET'
+    : linkId
+      ? method === 'GET' || method === 'PATCH' || method === 'DELETE'
+      : method === 'GET' || method === 'POST';
 
   if (!allowedMethod) {
-    response.setHeader('allow', linkId ? 'GET, PATCH, DELETE' : 'GET, POST');
+    response.setHeader('allow', analyticsRoute ? 'GET' : linkId ? 'GET, PATCH, DELETE' : 'GET, POST');
     routeError(response, 405, 'method_not_allowed', 'Method not allowed', requestId);
     return;
   }
 
-  const requiredScope = method === 'GET' ? 'links:read' :
+  const requiredScope = analyticsRoute ? 'analytics:read' : method === 'GET' ? 'links:read' :
     method === 'DELETE' ? 'links:delete' : 'links:write';
   const identity = await authenticateApiKey(database, request.headers, pepper);
   if (!identity) {
@@ -188,6 +192,31 @@ export async function handleDynamicLinkManagementRequest(
 
   if (!hasApiKeyScope(identity.scopes, requiredScope)) {
     routeError(response, 403, 'insufficient_scope', 'The API key lacks the required scope', requestId);
+    return;
+  }
+
+  if (analyticsRoute && linkId && method === 'GET') {
+    const allowedQuery = ['days'];
+    if ([...url.searchParams.keys()].some((key) => !allowedQuery.includes(key))) {
+      routeError(response, 400, 'invalid_query', 'Only days is supported', requestId);
+      return;
+    }
+    const daysValues = url.searchParams.getAll('days');
+    if (daysValues.length > 1 || (daysValues.length === 1 && !/^\\d{1,2}$/.test(daysValues[0] ?? ''))) {
+      routeError(response, 400, 'invalid_days', 'Days must be an integer from 1 to 90', requestId);
+      return;
+    }
+    const days = Number(daysValues[0] ?? '30');
+    if (days < 1 || days > 90) {
+      routeError(response, 400, 'invalid_days', 'Days must be an integer from 1 to 90', requestId);
+      return;
+    }
+    const analytics = await getTenantDynamicLinkAnalytics(database, identity.tenantId, linkId, days);
+    if (!analytics) {
+      routeError(response, 404, 'not_found', 'Link not found', requestId);
+      return;
+    }
+    sendJson(response, 200, { data: analytics }, requestId);
     return;
   }
 
