@@ -77,7 +77,19 @@ test('OpenAPI contract documents the runtime link and analytics routes', () => {
     '#/components/schemas/DynamicLinkResponse',
   );
   assert.equal(
-    openApiDocument.paths['/v1/api-keys/{id}/rotate'].post.requestBody.required,
-    true,
+    openApiDocument.paths['/v1/api-keys'].post.requestBody.content['application/json'].schema.$ref,
+    '#/components/schemas/ApiKeyCreateRequest',
   );
+  assert.equal(
+    openApiDocument.paths['/v1/api-keys/{id}/rotate'].post.requestBody.content['application/json'].schema.$ref,
+    '#/components/schemas/ApiKeyRotateRequest',
+  );
+  assert.equal(
+    openApiDocument.paths['/v1/api-keys/{id}'].delete.responses['200'].content['application/json'].schema.$ref,
+    '#/components/schemas/ApiKeyRevokedResponse',
+  );
+  assert.ok(openApiDocument.paths['/v1/api-keys/{id}/rotate'].post.responses['429']);
+  assert.ok(openApiDocument.paths['/v1/links'].post.responses['413']);
+  assert.ok(openApiDocument.paths['/v1/links'].post.responses['415']);
+  assert.ok(openApiDocument.paths['/v1/links'].post.responses['503']);
 });
