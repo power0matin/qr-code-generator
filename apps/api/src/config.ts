@@ -5,6 +5,8 @@ const allowedSslModes = new Set([
 export interface ApiRuntimeConfig {
   readonly host: string;
   readonly port: number;
+  readonly databaseUrl: string;
+  readonly apiKeyPepper: string;
   readonly databaseEnvironment: NodeJS.ProcessEnv;
 }
 
@@ -85,6 +87,16 @@ export function loadApiConfig(environment: NodeJS.ProcessEnv): ApiRuntimeConfig 
   const databaseUrl = environment['DATABASE_URL'];
   if (!databaseUrl) throw new Error('DATABASE_URL is required');
 
+  const apiKeyPepper = environment['API_KEY_PEPPER'];
+  if (
+    !apiKeyPepper ||
+    Buffer.byteLength(apiKeyPepper, 'utf8') < 32 ||
+    Buffer.byteLength(apiKeyPepper, 'utf8') > 256 ||
+    /[\u0000-\u001f\u007f]/.test(apiKeyPepper)
+  ) {
+    throw new Error('API_KEY_PEPPER must contain 32 to 256 printable bytes');
+  }
+
   const portValue = environment['PORT'] ?? '4100';
   if (!/^\d+$/.test(portValue)) throw new Error('PORT must be a valid TCP port');
 
@@ -99,6 +111,8 @@ export function loadApiConfig(environment: NodeJS.ProcessEnv): ApiRuntimeConfig 
   return {
     host,
     port,
+    databaseUrl,
+    apiKeyPepper,
     databaseEnvironment: parseDatabaseUrl(databaseUrl),
   };
 }
