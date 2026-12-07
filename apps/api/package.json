@@ -25,6 +25,7 @@
     "vitest": "4.1.11"
   },
   "dependencies": {
+    "@moduqr/api-contracts": "workspace:*",
     "postgres": "3.4.9"
   }
 }

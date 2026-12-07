@@ -11,10 +11,12 @@ COPY packages/presets/package.json ./packages/presets/package.json
 COPY packages/renderer/package.json ./packages/renderer/package.json
 COPY packages/scan-validator/package.json ./packages/scan-validator/package.json
 COPY packages/shared/package.json ./packages/shared/package.json
+COPY packages/api-contracts/package.json ./packages/api-contracts/package.json
 
 RUN pnpm install --filter @moduqr/api --frozen-lockfile
 
 COPY apps/api/tsconfig.json apps/api/tsconfig.build.json ./apps/api/
+COPY packages/api-contracts/index.js packages/api-contracts/index.d.ts ./packages/api-contracts/
 COPY apps/api/src ./apps/api/src
 COPY apps/api/migrations ./apps/api/migrations
 
@@ -29,6 +31,8 @@ RUN apk add --no-cache postgresql-client \
 WORKDIR /app
 COPY --from=build --chown=node:node /workspace/apps/api/package.json ./package.json
 COPY --from=build --chown=node:node /workspace/node_modules/.pnpm/postgres@3.4.9/node_modules/postgres ./node_modules/postgres
+RUN mkdir -p /app/node_modules/@moduqr
+COPY --from=build --chown=node:node /workspace/packages/api-contracts ./node_modules/@moduqr/api-contracts
 COPY --from=build --chown=node:node /workspace/apps/api/dist ./dist
 COPY --from=build --chown=node:node /workspace/apps/api/migrations ./migrations
 
