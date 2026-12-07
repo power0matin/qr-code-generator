@@ -52,7 +52,7 @@ function normalizeApiOrigin(value: string): string | null {
     if (!local && url.protocol !== 'https:') return null;
     if (url.protocol === 'http:' && process.env.NODE_ENV !== 'development') return null;
     const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-    const configuredOrigins = (process.env.NEXT_PUBLIC_API_ORIGINS ?? '')
+    const configuredOrigins = (process.env['NEXT_PUBLIC_API_ORIGINS'] ?? '')
       .split(',')
       .map((origin) => origin.trim())
       .filter((origin) => origin.length > 0)
