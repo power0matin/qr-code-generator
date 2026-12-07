@@ -142,6 +142,14 @@ describe('Phase 3B tenant API-key security', () => {
     });
     expect(deniedPreflight.status).toBe(403);
 
+    const openApiResponse = await apiRequest('/v1/openapi.json');
+    expect(openApiResponse.status).toBe(200);
+    expect(openApiResponse.headers.get('content-type')).toContain('application/vnd.oai.openapi+json');
+    const openApi = await responseJson(openApiResponse);
+    expect(openApi['openapi']).toBe('3.1.0');
+    expect(openApi['paths']).toHaveProperty('/v1/links/{id}/analytics');
+    expect(openApi['paths']).toHaveProperty('/r/{code}');
+
     const unauthenticated = await apiRequest('/v1/api-keys');
     expect(unauthenticated.status).toBe(401);
 

@@ -135,6 +135,54 @@ docker compose --env-file .env.api -f compose.api.yaml run --rm api node dist/pr
 
 The retention command deletes in bounded batches. It does not run as an always-on worker. Removing a dynamic link cascades its aggregate rows; disabling a link preserves its historical totals.
 
+## OpenAPI and HTTP examples
+
+The live contract is served without authentication at `GET /v1/openapi.json`. It is an OpenAPI 3.1 document built from the same package that exports the runtime request validators:
+
+~~~bash
+curl -fsS "$MODUQR_API_ORIGIN/v1/openapi.json" -o openapi.json
+~~~
+
+For interactive API clients, import that document into a compatible OpenAPI viewer. The canonical route paths and scopes are also listed above. Do not copy a live bearer key into saved examples or checked-in files.
+
+Create a dynamic link with an idempotency key:
+
+~~~bash
+curl -fsS "$MODUQR_API_ORIGIN/v1/links" \
+  -H "Authorization: Bearer $MODUQR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: campaign-poster-2026-01" \
+  --data '{"destinationUrl":"https://example.com/campaign","label":"Campaign poster","expiresAt":null}'
+~~~
+
+List tenant links, read one link and update its destination:
+
+~~~bash
+curl -fsS "$MODUQR_API_ORIGIN/v1/links?limit=25" \
+  -H "Authorization: Bearer $MODUQR_API_KEY"
+
+curl -fsS "$MODUQR_API_ORIGIN/v1/links/$LINK_ID" \
+  -H "Authorization: Bearer $MODUQR_API_KEY"
+
+curl -fsS -X PATCH "$MODUQR_API_ORIGIN/v1/links/$LINK_ID" \
+  -H "Authorization: Bearer $MODUQR_API_KEY" \
+  -H "Content-Type: application/json" \
+  --data '{"destinationUrl":"https://example.com/new-campaign"}'
+~~~
+
+The returned `shortUrl` remains unchanged after a destination update. Disable a link with `DELETE /v1/links/{id}`; this is a soft disable, not a hard delete.
+
+Read the last 30 UTC days of aggregate redirect requests:
+
+~~~bash
+curl -fsS "$MODUQR_API_ORIGIN/v1/links/$LINK_ID/analytics?days=30" \
+  -H "Authorization: Bearer $MODUQR_ANALYTICS_KEY"
+~~~
+
+The analytics key needs `analytics:read`. Results count successful HTTP GET redirect requests, not guaranteed human scans. HEAD requests are not counted. The service does not persist visitor IP addresses, User-Agent values, referrers, fingerprints or per-request identifiers.
+
+Errors use a stable machine-readable `error.code` and a `requestId`. Typical statuses are 400 for invalid input, 401 for missing/invalid credentials, 403 for insufficient scope, 404 for missing tenant-owned resources, 409 for idempotency conflicts or last-manager protection, and 429 for per-key rate limits. Responses include `Cache-Control: no-store`.
+
 ## Migrations
 
 Migrations are sorted files matching `NNNN_name.sql`. Each migration runs in a transaction and takes a PostgreSQL transaction-scoped advisory lock. The runner records a SHA-256 checksum and refuses to continue if an applied migration has been edited. It is safe to run the runner more than once.
