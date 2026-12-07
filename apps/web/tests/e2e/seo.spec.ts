@@ -13,11 +13,68 @@ test('scanner landing page enters the real scanner', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Open QR Scanner' })).toHaveAttribute('href', '/scanner');
 });
 
-test('dynamic roadmap page is noindex and does not claim the feature is shipped', async ({ page }) => {
+test('dynamic link dashboard stays noindex and keeps the API key out of browser storage', async ({ page }) => {
   await page.goto('/dynamic-qr-code');
-  await expect(page.getByText('Roadmap status')).toBeVisible();
-  await expect(page.getByText(/not presented as a shipped feature/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dynamic QR codes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connect to your ModuQR API' })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/i);
+
+  const apiKey = 'mqk_live_AbCdEf123456.' + 'A'.repeat(43);
+  const apiOrigin = new URL(page.url()).origin;
+  await page.route('**/v1/links**', async (route) => {
+    const method = route.request().method();
+    if (method === 'GET') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: { items: [], nextCursor: null }, requestId: 'e2e-list' }),
+      });
+      return;
+    }
+    if (method === 'POST') {
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            code: 'A'.repeat(22),
+            destinationUrl: 'https://example.com/campaign',
+            label: 'E2E campaign',
+            status: 'active',
+            expiresAt: null,
+            createdAt: '2026-12-07T12:00:00.000Z',
+            updatedAt: '2026-12-07T12:00:00.000Z',
+            shortUrl: 'https://links.example.test/r/' + 'A'.repeat(22),
+          },
+          requestId: 'e2e-create',
+        }),
+      });
+      return;
+    }
+    await route.fulfill({ status: 405, contentType: 'application/json', body: '{}' });
+  });
+
+  await page.getByLabel('API origin').fill(apiOrigin);
+  await page.getByLabel('API key').fill(apiKey);
+  await page.getByRole('button', { name: 'Connect' }).click();
+  await expect(page.getByText('Connected to ' + apiOrigin)).toBeVisible();
+
+  await page.getByLabel('Destination URL').fill('https://example.com/campaign');
+  await page.getByLabel('Label (optional)').fill('E2E campaign');
+  await page.getByRole('button', { name: 'Create dynamic QR' }).click();
+  await expect(page.getByText('E2E campaign', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /links\.example\.test\/r\// })).toBeVisible();
+  await expect(page.locator('.dynamic-qr svg')).toHaveCount(1);
+
+  const storedValues = await page.evaluate(() => {
+    const readStorage = (storage: Storage) => Array.from({ length: storage.length }, (_, index) => {
+      const key = storage.key(index);
+      return key ? key + '=' + (storage.getItem(key) ?? '') : '';
+    }).join('\n');
+    return readStorage(localStorage) + '\n' + readStorage(sessionStorage);
+  });
+  expect(storedValues).not.toContain(apiKey);
 });
 
 test('batch generator is shipped and indexable', async ({ page }) => {

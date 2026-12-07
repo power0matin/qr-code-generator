@@ -2,6 +2,7 @@
 
 import { renderQR, DEFAULT_STYLE } from '@moduqr/renderer';
 import { useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 
 interface DynamicLink {
   readonly id: string;
@@ -144,7 +145,7 @@ export function DynamicLinksDashboard() {
     }
   };
 
-  const connect = async (event: React.FormEvent<HTMLFormElement>) => {
+  const connect = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
     setMessage('');
@@ -199,7 +200,7 @@ export function DynamicLinksDashboard() {
     setMessage('Disconnected. The API key was cleared from this page.');
   };
 
-  const createLink = async (event: React.FormEvent<HTMLFormElement>) => {
+  const createLink = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!destinationUrl.trim()) {
       setError('Enter a destination URL.');
@@ -233,7 +234,7 @@ export function DynamicLinksDashboard() {
     }
   };
 
-  const updateDestination = async (event: React.FormEvent<HTMLFormElement>) => {
+  const updateDestination = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedLink || !editDestination.trim()) return;
     setSaving(true);

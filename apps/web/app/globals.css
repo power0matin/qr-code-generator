@@ -459,3 +459,53 @@ html[data-theme='dark'] .hero-qr-shell {
 [dir="rtl"] .preset-card-wrap .preset-card { padding-right: 10px; padding-left: 42px; text-align: right; }
 [dir="rtl"] .preset-card-wrap .preset-favorite { right: auto; left: 7px; }
 [dir="rtl"] .mockup-copy { left: auto; right: 20px; }
+
+
+/* Optional server-backed dynamic link workspace */
+.dynamic-dashboard { display: grid; gap: 16px; margin-top: 28px; }
+.dynamic-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.dynamic-intro h2 { margin: 8px 0 6px; font-size: 23px; letter-spacing: -.035em; }
+.dynamic-intro p { margin: 0; color: var(--muted); line-height: 1.65; }
+.dynamic-status-label { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; color: var(--muted); font-size: 11px; font-weight: 700; }
+.dynamic-connect, .dynamic-create-form, .dynamic-list-panel, .dynamic-preview, .dynamic-connection-bar { padding: 18px; }
+.dynamic-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dynamic-connect .button { margin-top: 14px; }
+.dynamic-connected { display: grid; gap: 14px; }
+.dynamic-connection-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.dynamic-connection-bar strong { display: block; overflow-wrap: anywhere; font-size: 13px; }
+.dynamic-connection-bar p { margin: 4px 0 0; }
+.dynamic-workspace { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(250px, .75fr); gap: 14px; align-items: start; }
+.dynamic-main-column { display: grid; gap: 14px; min-width: 0; }
+.dynamic-create-form h3, .dynamic-list-panel h3, .dynamic-preview h3, .dynamic-connect h3 { margin: 0; font-size: 15px; letter-spacing: -.015em; }
+.dynamic-create-form .panel-header p, .dynamic-list-panel .panel-header p, .dynamic-preview .panel-header p, .dynamic-connect .panel-header p { margin: 4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.dynamic-link-list { display: grid; gap: 8px; }
+.dynamic-link-card { display: flex; align-items: center; gap: 9px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--panel-solid); }
+.dynamic-link-card.is-selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 46%, var(--panel-solid)); }
+.dynamic-link-select { display: grid; gap: 4px; flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.dynamic-link-title { font-size: 12px; font-weight: 750; }
+.dynamic-link-destination { overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.dynamic-link-meta { color: var(--muted); font-size: 10px; }
+.dynamic-state { font-weight: 750; text-transform: capitalize; }
+.dynamic-state.active { color: var(--good); }
+.dynamic-state.disabled { color: var(--muted); }
+.dynamic-link-card .button.compact { min-height: 34px; padding-inline: 9px; font-size: 11px; }
+.dynamic-preview { position: sticky; top: 92px; min-width: 0; }
+.dynamic-preview .panel-header { margin-bottom: 12px; }
+.dynamic-qr { width: min(100%, 300px); margin: 0 auto 14px; padding: 12px; border-radius: 16px; background: #fff; }
+.dynamic-qr svg { display: block; width: 100%; height: auto; }
+.dynamic-short-url { display: block; margin: 8px 0; color: var(--accent-strong); font-size: 11px; overflow-wrap: anywhere; }
+.dynamic-preview .form-stack { margin-top: 16px; }
+.dynamic-empty { margin: 0; padding: 18px 10px; color: var(--muted); font-size: 12px; line-height: 1.6; text-align: center; }
+.dynamic-error { margin: 0; color: var(--danger); font-size: 12px; }
+.dynamic-message { margin: 0; color: var(--good); font-size: 12px; }
+.dynamic-privacy-note { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.65; }
+@media (max-width: 760px) {
+  .dynamic-workspace { grid-template-columns: 1fr; }
+  .dynamic-preview { position: static; }
+}
+@media (max-width: 520px) {
+  .dynamic-intro, .dynamic-connection-bar { align-items: stretch; flex-direction: column; }
+  .dynamic-fields { grid-template-columns: 1fr; }
+  .dynamic-link-card { align-items: flex-start; }
+  .dynamic-link-card .button.compact { flex: 0 0 auto; }
+}
