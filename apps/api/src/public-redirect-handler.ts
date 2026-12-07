@@ -4,19 +4,19 @@ import type { ApiDatabase } from './database-client.js';
 
 const codePattern = /^[A-Za-z0-9_-]{22}$/;
 
-function sendNotFound(response: ServerResponse, requestId: string): void {
+function sendError(response: ServerResponse, statusCode: number, code: string, message: string, requestId: string, head: boolean): void {
   const body = JSON.stringify({
-    error: { code: 'link_not_found', message: 'This dynamic link is unavailable' },
+    error: { code, message },
     requestId,
   });
-  response.statusCode = 404;
+  response.statusCode = statusCode;
   response.setHeader('content-type', 'application/json; charset=utf-8');
   response.setHeader('cache-control', 'no-store');
   response.setHeader('x-content-type-options', 'nosniff');
   response.setHeader('referrer-policy', 'no-referrer');
   response.setHeader('x-request-id', requestId);
   response.setHeader('content-length', String(Buffer.byteLength(body)));
-  response.end(body);
+  response.end(head ? undefined : body);
 }
 
 export async function handlePublicRedirectRequest(
@@ -28,8 +28,7 @@ export async function handlePublicRedirectRequest(
   const method = request.method ?? 'UNKNOWN';
   if (method !== 'GET' && method !== 'HEAD') {
     response.setHeader('allow', 'GET, HEAD');
-    sendNotFound(response, requestId);
-    response.statusCode = 405;
+    sendError(response, 405, 'method_not_allowed', 'Method not allowed', requestId, method === 'HEAD');
     return;
   }
 
@@ -37,7 +36,7 @@ export async function handlePublicRedirectRequest(
   try {
     pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
   } catch {
-    sendNotFound(response, requestId);
+    sendError(response, 404, 'link_not_found', 'This dynamic link is unavailable', requestId, method === 'HEAD');
     return;
   }
 

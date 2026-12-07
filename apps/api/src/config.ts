@@ -7,6 +7,7 @@ export interface ApiRuntimeConfig {
   readonly port: number;
   readonly databaseUrl: string;
   readonly apiKeyPepper: string;
+  readonly publicRedirectOrigin: string | null;
   readonly databaseEnvironment: NodeJS.ProcessEnv;
 }
 
@@ -83,6 +84,23 @@ export function parseDatabaseUrl(value: string): NodeJS.ProcessEnv {
   return environment;
 }
 
+export function parsePublicRedirectOrigin(value: string | undefined): string | null {
+  if (value === undefined || value.length === 0) return null;
+  if (value.length > 512) throw new Error('PUBLIC_REDIRECT_ORIGIN is invalid');
+  let url: URL;
+  try { url = new URL(value); } catch { throw new Error('PUBLIC_REDIRECT_ORIGIN is invalid'); }
+  if (
+    (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+    !url.hostname ||
+    url.username.length > 0 ||
+    url.password.length > 0 ||
+    url.pathname !== '/' ||
+    url.search.length > 0 ||
+    url.hash.length > 0
+  ) throw new Error('PUBLIC_REDIRECT_ORIGIN must be an HTTP(S) origin without credentials, path, query or fragment');
+  return url.origin;
+}
+
 export function loadApiConfig(environment: NodeJS.ProcessEnv): ApiRuntimeConfig {
   const databaseUrl = environment['DATABASE_URL'];
   if (!databaseUrl) throw new Error('DATABASE_URL is required');
@@ -113,6 +131,7 @@ export function loadApiConfig(environment: NodeJS.ProcessEnv): ApiRuntimeConfig 
     port,
     databaseUrl,
     apiKeyPepper,
+    publicRedirectOrigin: parsePublicRedirectOrigin(environment['PUBLIC_REDIRECT_ORIGIN']),
     databaseEnvironment: parseDatabaseUrl(databaseUrl),
   };
 }

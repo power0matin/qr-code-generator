@@ -45,7 +45,7 @@ function getRoute(request: IncomingMessage): 'live' | 'ready' | 'api' | 'unknown
     const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
     if (pathname === '/health/live') return 'live';
     if (pathname === '/health/ready') return 'ready';
-    if (pathname === '/v1' || pathname.startsWith('/v1/')) return 'api';
+    if (pathname === '/v1' || pathname.startsWith('/v1/') || pathname === '/r' || pathname.startsWith('/r/')) return 'api';
   } catch {
     return 'unknown';
   }

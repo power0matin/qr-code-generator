@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadApiConfig, parseDatabaseUrl } from '../../src/config.js';
+import { loadApiConfig, parseDatabaseUrl, parsePublicRedirectOrigin } from '../../src/config.js';
 
 const testPepper = 'moduqr-unit-test-pepper-32-bytes-minimum';
 
@@ -49,6 +49,16 @@ describe('database configuration', () => {
     expect(() => loadApiConfig({ DATABASE_URL: 'postgresql://api_user:secret@db.internal/moduqr', API_KEY_PEPPER: 'short' })).toThrow(/API_KEY_PEPPER/);
   });
 
+  it('accepts only a valid public redirect origin', () => {
+    expect(parsePublicRedirectOrigin(undefined)).toBeNull();
+    expect(parsePublicRedirectOrigin('')).toBeNull();
+    expect(parsePublicRedirectOrigin('https://links.example.com')).toBe('https://links.example.com');
+    expect(parsePublicRedirectOrigin('http://127.0.0.1:4100/')).toBe('http://127.0.0.1:4100');
+    expect(() => parsePublicRedirectOrigin('javascript:alert(1)')).toThrow();
+    expect(() => parsePublicRedirectOrigin('https://user:pass@links.example.com')).toThrow();
+    expect(() => parsePublicRedirectOrigin('https://links.example.com/base')).toThrow();
+  });
+
   it('uses an explicit, bounded API runtime configuration', () => {
     expect(
       loadApiConfig({
@@ -56,11 +66,13 @@ describe('database configuration', () => {
         API_KEY_PEPPER: testPepper,
         PORT: '4400',
         HOST: '127.0.0.1',
+        PUBLIC_REDIRECT_ORIGIN: 'https://links.example.test',
       }),
     ).toMatchObject({
       host: '127.0.0.1',
       port: 4400,
       apiKeyPepper: testPepper,
+      publicRedirectOrigin: 'https://links.example.test',
       databaseEnvironment: {
         PGHOST: 'db.internal',
         PGPORT: '5432',
