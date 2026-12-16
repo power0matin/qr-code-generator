@@ -31,6 +31,10 @@ A privacy-first, SVG-native QR studio with explainable scan-safety checks and an
 
 *Latest release:* [`v0.2.0`](https://github.com/power0matin/qr-code-generator/releases/tag/v0.2.0). It includes the static QR studio and an optional self-hosted dynamic platform for tenant-scoped links, redirects, analytics and an OpenAPI 3.1 contract.
 
+<p align="center">
+  <a href="https://matinshahabadi.ir/projects/qr-code-generator/"><img src="https://img.shields.io/badge/Portfolio-View%20project-0EA5E9?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="View project on Matin Shahabadi's portfolio"></a>
+</p>
+
 ## Why ModuQR?
 
 Most QR tools couple encoding and decoration. ModuQR keeps them separate: the encoder produces a boolean matrix; ModuQR owns the visual SVG layer. That makes styling testable without turning the project into a wrapper around a QR styling library.
